@@ -2,7 +2,6 @@ import { useLang } from '../../src/i18n/index.js';
 import type { Level } from './logic';
 
 const nl = {
-  kicker: 'Taskgram · ritueel',
   title: 'Dagplanning',
   morning: 'Ochtend',
   evening: 'Avond',
@@ -102,7 +101,6 @@ const nl = {
 };
 
 const en: typeof nl = {
-  kicker: 'Taskgram · ritual',
   title: 'Day planning',
   morning: 'Morning',
   evening: 'Evening',

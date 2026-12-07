@@ -11,6 +11,16 @@ const COLORS: Record<number, string> = {
   5: 'text-rose-600 dark:text-rose-400'
 };
 
+/** Tekstkleur per prioriteit, voor het woord in de metaregel. */
+export const PRIORITY_TEXT = COLORS;
+
+/** Rand en zachte vulling van het vinkvak: prioriteit zie je zonder extra label in de titel. */
+export const PRIORITY_TINT: Record<number, string> = {
+  3: 'border-amber-400 bg-amber-50 dark:bg-amber-400/10',
+  4: 'border-orange-500 bg-orange-50 dark:bg-orange-500/10',
+  5: 'border-rose-500 bg-rose-50 dark:bg-rose-500/10'
+};
+
 export const priorityLabel = (p: number) => t(`priority.${p}` as TranslationKey);
 
 /** Net als Vikunja alleen opvallend vanaf "hoog". */

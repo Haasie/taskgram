@@ -1,5 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bump, FIXTURE_IDS, reset, state, waitForSw } from './helpers.js';
+
+/** Op de telefoon staat de vaste navigatie in de zwevende tabbalk. */
+const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Hoofdnavigatie' }).getByRole('button', { name, exact: true });
+
+/** Opent een taak: op desktop klapt hij in de lijst open, op de telefoon als sheet. Geeft het gebied met de editor terug. */
+async function openTask(page: Page, row: Locator, title: string, isMobile: boolean): Promise<Locator> {
+  if (isMobile) {
+    await row.getByText(title).click();
+    return page.getByRole('dialog', { name: title });
+  }
+  await row.getByText(title).dblclick();
+  return row;
+}
 
 test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => console.log('BROWSER LOG:', msg.text()));
@@ -10,13 +23,12 @@ test.beforeEach(async ({ page }) => {
 test('E1: Seeded inbox tasks and overdue task @mobile', async ({ page, isMobile }) => {
   if (isMobile) {
     await page.goto('/');
-    await page.getByRole('button', { name: /Inbox/ }).click();
+    await tab(page, 'Inbox').click();
     await expect(page.getByText('Inbox taak 1')).toBeVisible();
     await expect(page.getByText('Inbox taak 2')).toBeVisible();
     await expect(page.getByText('Inbox taak 3')).toBeVisible();
 
-    await page.getByRole('button', { name: /Lijsten/ }).click();
-    await page.getByRole('button', { name: /Vandaag/ }).click();
+    await tab(page, 'Vandaag').click();
     await expect(page.getByText('Achterstallige taak')).toBeVisible();
   } else {
     await page.goto('/#/inbox');
@@ -36,12 +48,10 @@ test('E2: Quick entry creates task @mobile', async ({ page, isMobile }) => {
 
   await page.getByRole('button', { name: 'Nieuwe taak' }).click();
   await page.getByPlaceholder('Nieuwe taak').fill('Nieuwe vandaag taak');
-  await page.getByRole('button', { name: 'Vandaag', exact: true }).click();
-  await page.getByRole('button', { name: 'Toevoegen' }).click();
+  const entry = page.getByRole('dialog', { name: 'Nieuwe taak' });
+  await entry.getByRole('button', { name: 'Vandaag', exact: true }).click();
+  await entry.getByRole('button', { name: 'Toevoegen' }).click();
 
-  if (isMobile) {
-    await page.getByRole('button', { name: /Vandaag/ }).click();
-  }
   await expect(page.getByText('Nieuwe vandaag taak')).toBeVisible();
 
   await expect.poll(async () => {
@@ -51,12 +61,9 @@ test('E2: Quick entry creates task @mobile', async ({ page, isMobile }) => {
 });
 
 test('E3: Complete and undo task @mobile', async ({ page, isMobile }) => {
-  if (isMobile) {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Vandaag/ }).click();
-  } else {
-    await page.goto('/#/today');
-  }
+  // Op de telefoon opent de app direct op Vandaag.
+  await page.goto(isMobile ? '/' : '/#/today');
+  await expect(page).toHaveURL(/#\/today/);
 
   const row = page.locator(`[data-task-id="${FIXTURE_IDS.OVERDUE_TASK}"]`);
   await expect(row).toBeVisible();
@@ -90,7 +97,7 @@ test('E4: Recurrence creates successor', async ({ page }) => {
   await page.goto('/#/inbox');
   await page.getByText('Inbox taak 2').dblclick();
 
-  await page.getByTitle('Herhalen').click();
+  await page.getByRole('button', { name: /^Herhalen/ }).click();
   await page.getByRole('dialog').locator('select').first().selectOption('weekly');
   await page.getByRole('button', { name: 'Opslaan' }).click();
 
@@ -238,14 +245,22 @@ test('E7: Settings persistence', async ({ page }) => {
 
 test('E8: Mobile navigation @mobile', async ({ page, isMobile }) => {
   if (isMobile) {
+    // Start op Vandaag; de tabbalk wisselt met één tik, ook naar het lijstenoverzicht en weer terug.
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Taskgram' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/today/);
+    await expect(page.getByRole('heading', { name: 'Vandaag' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Inbox/ }).click();
+    await tab(page, 'Inbox').click();
     await expect(page.getByText('Inbox taak 1')).toBeVisible();
+    await expect(tab(page, 'Inbox')).toHaveAttribute('aria-current', 'page');
 
-    await page.getByRole('button', { name: /Lijsten/ }).click();
-    await expect(page.getByRole('heading', { name: 'Taskgram' })).toBeVisible();
+    await tab(page, 'Lijsten').click();
+    await expect(page.getByRole('heading', { name: 'Lijsten' })).toBeVisible();
+
+    // Een lijst zonder eigen tab (Logboek) heeft een terugknop naar de lijsten.
+    await page.locator('aside nav').getByRole('button', { name: /Logboek/ }).click();
+    await page.getByRole('button', { name: 'Lijsten', exact: true }).first().click();
+    await expect(page.getByRole('heading', { name: 'Lijsten' })).toBeVisible();
   } else {
     await page.goto('/');
     await expect(page).toHaveURL(/.*#\/today/);
@@ -258,7 +273,7 @@ test('E9: Checklist items Enter key', async ({ page }) => {
   await page.goto('/#/inbox');
   await page.getByText('Inbox taak 1').dblclick();
 
-  await page.getByTitle('Checklist').click();
+  await page.getByRole('button', { name: '+ Checklist-item' }).click();
   const firstInput = page.getByPlaceholder('Item').first();
   await firstInput.fill('Eerste checklist item');
   await firstInput.press('Enter');
@@ -513,7 +528,8 @@ test('E21: Leesdossier-module aan/uit, lege staat, bewerken en herladen @mobile'
   expect(bookCalls).toEqual([]);
 
   // Aanzetten via instellingen.
-  await page.goto(isMobile ? '/' : '/#/today');
+  // Op de telefoon staat de instellingenknop op het lijstenoverzicht (#/).
+  await page.goto(isMobile ? '/#/' : '/#/today');
   await page.getByRole('button', { name: 'Instellingen' }).first().click();
   const toggle = page.getByRole('switch', { name: 'Leesdossier' });
   await toggle.click();
@@ -601,7 +617,8 @@ test('E22: Leesdossier in licht en donker, ook op telefoonbreedte @mobile', asyn
     await expect(page.getByText('te checken')).toHaveCount(2);
     await expect(page.getByRole('region', { name: 'Gestaakt' })).toHaveCount(0);
     const bg = await page.locator('.ld').evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg).toBe(scheme === 'light' ? 'rgb(235, 231, 216)' : 'rgb(10, 15, 21)');
+    // Modules delen de achtergrond van de rest van de app.
+    expect(bg).toBe(scheme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/leesdossier-${info.project.name}-${scheme}.png`, fullPage: true });
@@ -809,12 +826,12 @@ test('E28: Dagplanning opent het ochtendritueel, toont capaciteit in woorden en 
   }
 });
 
-test('E30: Focustimer telt af, overleeft herladen en rondt de taak af @mobile', async ({ page }, info) => {
+test('E30: Focustimer telt af, overleeft herladen en rondt de taak af @mobile', async ({ page, isMobile }, info) => {
   await page.clock.install();
   await page.goto('/#/today');
   const row = page.locator(`[data-task-id="${FIXTURE_IDS.OVERDUE_TASK}"]`);
-  await row.getByText('Achterstallige taak').dblclick();
-  await row.getByRole('button', { name: 'Focustimer' }).click();
+  const editor = await openTask(page, row, 'Achterstallige taak', isMobile);
+  await editor.getByRole('button', { name: 'Focustimer' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Focus' });
   await expect(dialog.getByRole('heading', { name: 'Achterstallige taak' })).toBeVisible();
@@ -847,7 +864,7 @@ test('E30: Focustimer telt af, overleeft herladen en rondt de taak af @mobile', 
   await expect.poll(async () => (await state()).entities.find((e) => e.id === FIXTURE_IDS.OVERDUE_TASK)?.status).toBe('done');
 });
 
-test('E31: AI-opknipper stelt stapjes voor; alleen gekozen stappen komen in de checklist @mobile', async ({ page }, info) => {
+test('E31: AI-opknipper stelt stapjes voor; alleen gekozen stappen komen in de checklist @mobile', async ({ page, isMobile }, info) => {
   // Geen echte AI in e2e: de server-API wordt in de browser nagebootst (de serverkant heeft eigen tests).
   let sent: unknown = null;
   await page.route('**/api/ai/status', (r) => r.fulfill({ json: { breakdown: true } }));
@@ -858,8 +875,8 @@ test('E31: AI-opknipper stelt stapjes voor; alleen gekozen stappen komen in de c
 
   await page.goto('/#/inbox');
   const row = page.locator(`[data-task-id="${FIXTURE_IDS.INBOX_TASK_1}"]`);
-  await row.getByText('Inbox taak 1').dblclick();
-  await row.getByRole('button', { name: 'Opknippen in stapjes' }).click();
+  const editor = await openTask(page, row, 'Inbox taak 1', isMobile);
+  await editor.getByRole('button', { name: 'Opknippen in stapjes' }).click();
 
   const panel = page.getByRole('region', { name: 'Voorstel: kleine stapjes' });
   await expect(panel.getByRole('checkbox', { name: 'Stap Pak de bovenste drie overnemen' })).toBeChecked();
@@ -869,7 +886,7 @@ test('E31: AI-opknipper stelt stapjes voor; alleen gekozen stappen komen in de c
   await panel.getByRole('checkbox', { name: 'Stap Pak de bovenste drie overnemen' }).uncheck();
   await panel.getByRole('button', { name: 'Toevoegen (2)' }).click();
   await expect(panel).not.toBeVisible();
-  await expect(row.locator('input[placeholder="Item"]').first()).toHaveValue('Open de map met bonnetjes');
+  await expect(editor.locator('input[placeholder="Item"]').first()).toHaveValue('Open de map met bonnetjes');
 
   await expect
     .poll(async () => {

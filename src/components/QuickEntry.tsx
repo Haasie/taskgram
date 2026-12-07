@@ -1,4 +1,4 @@
-import { CalendarDays, Flag, Moon, Star, Archive, Inbox, Sparkles } from 'lucide-react';
+import { Box, CalendarDays, Flag, Moon, MoreHorizontal, Star, Archive, Inbox, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Visibility } from '../../shared/types.js';
 import { formatShort, todayISO } from '../../shared/dates.js';
@@ -6,7 +6,7 @@ import { AREAS } from '../lib/lists';
 import { createTask } from '../lib/queries';
 import { joinContent } from '../lib/task';
 import { parseQuickAdd } from '../lib/quickAdd';
-import { PriorityBadge, PrioritySelect } from './Priority';
+import { PRIORITY_TEXT, PrioritySelect, priorityLabel } from './Priority';
 import { whenPatch, type WhenChoice } from '../lib/when';
 import { Calendar } from './Calendar';
 import { Modal } from './Modal';
@@ -29,6 +29,7 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
   const [priority, setPriority] = useState(0);
   const [calendar, setCalendar] = useState<'when' | 'deadline' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [more, setMore] = useState(false);
 
   const whenOptions: { choice: WhenChoice; label: string; icon: React.ReactNode }[] = [
     { choice: { kind: 'inbox' }, label: t('list.inbox'), icon: <Inbox size={14} className="text-sky-500" /> },
@@ -46,6 +47,7 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
     setDue(null);
     setPriority(0);
     setCalendar(null);
+    setMore(false);
     setWhen(defaults.when ?? { kind: 'inbox' });
     setProjectId(defaults.projectId ?? '');
     setVisibility(defaults.projectId ? ui.projectsById.get(defaults.projectId)?.visibility ?? 'personal' : defaults.visibility ?? 'personal');
@@ -93,10 +95,20 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
   const whenText =
     when.kind === 'date' ? formatShort(when.date, ui.today) : whenOptions.find((o) => o.choice.kind === when.kind)?.label;
 
+  const defaultWhen: WhenChoice = defaults.when ?? { kind: 'inbox' };
+  const pick = (choice: WhenChoice) => {
+    setCalendar(null);
+    // Nogmaals tikken op de actieve keuze zet hem terug naar de standaard van deze lijst.
+    setWhen(when.kind === choice.kind && choice.kind !== defaultWhen.kind ? defaultWhen : choice);
+  };
+  const project = projectId ? ui.projectsById.get(projectId) : undefined;
+  const primary = whenOptions.filter((o) => o.choice.kind === 'today' || o.choice.kind === 'evening');
+  const secondary = whenOptions.filter((o) => o.choice.kind !== 'today' && o.choice.kind !== 'evening');
+
   return (
     <Modal open={open} onClose={onClose} label={t('task.newTask')} wide>
       <form
-        className="space-y-3 p-4"
+        className="space-y-3.5 px-5 pb-5 pt-2 sm:pt-5"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -107,7 +119,7 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t('task.newTask')}
-          className="w-full bg-transparent text-lg font-medium outline-none"
+          className="w-full bg-transparent text-xl font-medium outline-none placeholder:text-zinc-400"
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -124,7 +136,7 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
               </span>
             ))}
             {magicProject && <span className="chip">{projectTitle(magicProject)}</span>}
-            {magic.priority && <PriorityBadge priority={magic.priority} always />}
+            {magic.priority && <span className={`chip ${PRIORITY_TEXT[magic.priority] ?? ''}`}>{priorityLabel(magic.priority)}</span>}
             {magic.when && (
               <span className="chip">
                 {magic.when.kind === 'date' ? formatShort(magic.when.date, ui.today) : whenOptions.find((o) => o.choice.kind === magic.when!.kind)?.label}
@@ -137,14 +149,12 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
             )}
           </div>
         ) : (
-          !title && <p className="text-xs text-zinc-400">{t('quickEntry.magicHint')}</p>
+          !title && <p className={`text-xs text-zinc-400 ${more ? '' : 'hidden sm:block'}`}>{t('quickEntry.magicHint')}</p>
         )}
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('task.notesPlaceholder')} rows={2} className="w-full resize-none bg-transparent text-sm outline-none" />
-        <TagEditor tags={tags} allTags={ui.allTags} onChange={setTags} />
 
-        <div className="flex flex-wrap gap-1.5">
-          {whenOptions.map((o) => (
-            <button key={o.label} type="button" onClick={() => (setWhen(o.choice), setCalendar(null))} className={`chip ${when.kind === o.choice.kind ? 'chip-active' : ''}`}>
+        <div className="flex flex-wrap gap-2">
+          {primary.map((o) => (
+            <button key={o.label} type="button" onClick={() => pick(o.choice)} className={`chip ${when.kind === o.choice.kind ? 'chip-active' : ''}`}>
               {o.icon}
               {o.label}
             </button>
@@ -152,12 +162,43 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
           <button type="button" onClick={() => setCalendar(calendar === 'when' ? null : 'when')} className={`chip ${when.kind === 'date' ? 'chip-active' : ''}`}>
             <CalendarDays size={14} /> {when.kind === 'date' ? whenText : t('when.dateDots')}
           </button>
-          <button type="button" onClick={() => setCalendar(calendar === 'deadline' ? null : 'deadline')} className={`chip ${due ? 'chip-active' : ''}`}>
-            <Flag size={14} /> {due ? formatShort(due, ui.today) : t('task.deadline')}
+          <label className={`chip relative cursor-pointer ${projectId ? 'chip-active' : ''}`}>
+            <Box size={14} />
+            <span className="max-w-[9rem] truncate">{project ? projectTitle(project) : t('task.project')}</span>
+            <select
+              value={projectId}
+              onChange={(e) => {
+                setProjectId(e.target.value);
+                const p = ui.projectsById.get(e.target.value);
+                if (p) setVisibility(p.visibility);
+              }}
+              className="absolute inset-0 cursor-pointer opacity-0"
+              aria-label={t('task.project')}
+            >
+              <option value="">{t('task.noProject')}</option>
+              {ui.projects
+                .filter((p) => p.status !== 'done')
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {projectTitle(p)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => setMore(!more)}
+            aria-expanded={more}
+            aria-label={t('task.more')}
+            title={t('task.more')}
+            className={`chip ${more || due || priority || tags.length || notes || secondary.some((o) => o.choice.kind === when.kind) ? 'chip-active' : ''}`}
+          >
+            <MoreHorizontal size={16} />
           </button>
         </div>
+
         {calendar && (
-          <div className="rounded-lg border border-zinc-200 p-2 dark:border-zinc-700">
+          <div className="rounded-2xl bg-black/[0.035] p-2 dark:bg-white/[0.06]">
             <Calendar
               value={calendar === 'when' ? (when.kind === 'date' ? when.date : null) : due}
               onPick={(d) => {
@@ -174,42 +215,40 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
-          <select
-            value={projectId}
-            onChange={(e) => {
-              setProjectId(e.target.value);
-              const p = ui.projectsById.get(e.target.value);
-              if (p) setVisibility(p.visibility);
-            }}
-            className="input"
-            aria-label={t('task.project')}
-          >
-            <option value="">{t('task.noProject')}</option>
-            {ui.projects
-              .filter((p) => p.status !== 'done')
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {projectTitle(p)}
-                </option>
+        {more && (
+          <div className="space-y-3 rounded-2xl bg-black/[0.035] p-3 dark:bg-white/[0.06]">
+            <div className="flex flex-wrap gap-2">
+              {secondary.map((o) => (
+                <button key={o.label} type="button" onClick={() => pick(o.choice)} className={`chip bg-white dark:bg-zinc-800 ${when.kind === o.choice.kind ? 'chip-active' : ''}`}>
+                  {o.icon}
+                  {o.label}
+                </button>
               ))}
-          </select>
-          <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)} className="input" aria-label={t('task.area')}>
-            {AREAS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-          <PrioritySelect value={priority} onChange={setPriority} />
-        </div>
+              <button type="button" onClick={() => setCalendar(calendar === 'deadline' ? null : 'deadline')} className={`chip bg-white dark:bg-zinc-800 ${due ? 'chip-active' : ''}`}>
+                <Flag size={14} /> {due ? formatShort(due, ui.today) : t('task.deadline')}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <PrioritySelect value={priority} onChange={setPriority} />
+              <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)} className="input" aria-label={t('task.area')}>
+                {AREAS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TagEditor tags={tags} allTags={ui.allTags} onChange={setTags} />
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('task.notesPlaceholder')} rows={2} className="w-full resize-none bg-transparent text-sm outline-none" />
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <span className="mr-auto hidden text-xs text-zinc-400 sm:inline">{t('quickEntry.shortcutHelp')}</span>
-          <button type="button" onClick={onClose} className="btn">
+          <button type="button" onClick={onClose} className="btn hidden sm:inline-flex">
             {t('quickEntry.cancel')}
           </button>
-          <button type="submit" disabled={!title.trim() || saving} className="btn btn-primary">
+          <button type="submit" disabled={!title.trim() || saving} className="focus-btn focus-btn-primary w-full disabled:opacity-40 sm:min-h-0 sm:w-auto sm:px-4 sm:py-1.5 sm:text-sm">
             {saving ? t('task.saving') : t('task.add')}
           </button>
         </div>

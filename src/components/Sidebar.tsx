@@ -35,14 +35,20 @@ function Item({ id, active, onClick, icon, label, count, alert }: { id: string; 
       ref={setNodeRef}
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[15px] md:py-1 md:text-sm ${
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[16px] md:gap-2.5 md:rounded-md md:px-2.5 md:py-1 md:text-sm ${
         isOver ? 'bg-sky-500 text-white' : active ? 'bg-zinc-200/80 dark:bg-zinc-700/60' : 'hover:bg-zinc-200/50 dark:hover:bg-zinc-800'
       }`}
     >
       {icon}
       <span className="flex-1 truncate">{label}</span>
-      {!!alert && <span className="rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold text-white">{alert}</span>}
-      {!!count && <span className="text-xs text-zinc-400">{count}</span>}
+      {/* Eén getal; rood als er iets te laat is, zodat je niet twee tellers hoeft te lezen. */}
+      {alert ? (
+        <span className="min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-[11px] leading-5 font-semibold text-white" title={t('sidebar.overdue', { n: alert })}>
+          {(count ?? 0) || alert}
+        </span>
+      ) : (
+        !!count && <span className="text-[13px] text-zinc-400 md:text-xs">{count}</span>
+      )}
     </button>
   );
 }
@@ -83,8 +89,8 @@ export function Sidebar({ route, tasks, projects, today, onNavigate, onNewProjec
   };
 
   return (
-    <nav className="flex h-full flex-col gap-4 overflow-y-auto px-3 pb-24 pt-[max(1rem,env(safe-area-inset-top))] md:pb-4">
-      <button type="button" onClick={onSearch} className="flex items-center gap-2 rounded-lg bg-zinc-200/60 px-3 py-2 text-sm text-zinc-500 dark:bg-zinc-800">
+    <nav className="flex h-full flex-col gap-4 overflow-y-auto px-3 pb-[calc(var(--tabbar-space)+1rem)] pt-[max(1rem,env(safe-area-inset-top))] md:pb-4">
+      <button type="button" onClick={onSearch} className="flex items-center gap-2 rounded-xl bg-zinc-200/60 px-3 py-2.5 text-[15px] text-zinc-500 md:rounded-lg md:py-2 md:text-sm dark:bg-zinc-800">
         <Search size={15} /> {t('sidebar.quickFind')} <kbd className="ml-auto hidden text-xs md:inline">/</kbd>
       </button>
       <div className="space-y-0.5">{MAIN.map(listItem)}</div>

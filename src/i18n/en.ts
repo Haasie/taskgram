@@ -464,4 +464,13 @@ export const en: Record<keyof typeof nl, string> = {
   'breakdown.cancel': 'Close',
   'breakdown.privacy': 'Only the title goes to the AI, not your notes or checklist.',
   'breakdown.added': '{n} steps added to the checklist',
+
+  // Tab bar and task sheet
+  'tabs.label': 'Main navigation',
+  'tabs.planning': 'Planning',
+  'task.none': 'None',
+  'task.pinned': 'Pinned',
+  'task.more': 'More',
+  'list.filterTags': 'Filter by label',
+  'sidebar.overdue': '{n} overdue',
 };

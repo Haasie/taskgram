@@ -1,56 +1,79 @@
-/* Dagplanning: bovenop de gedeelde Dossier/Terminal-stijl. Status = vorm + woord, kleur is alleen extra. */
+/* Dagplanning: bovenop de gedeelde module-stijl. Status = vorm + woord, kleur is alleen extra. */
 .dp .dp-item { grid-template-columns: auto minmax(0, 1fr) auto; }
-.dp .dp-check { width: 20px; height: 20px; accent-color: var(--gov); margin: 0 4px; }
-.dp .dp-tick { font: 600 16px/20px var(--mono); min-width: 20px; text-align: center; color: var(--gov); }
+/* Plannen = vierkant vinkvak links; afronden = pil met woord rechts. Ze mogen niet op elkaar lijken. */
+.dp .dp-check { width: 22px; height: 22px; accent-color: var(--gov-fill); margin: 0 2px; cursor: pointer; }
+.dp .dp-tick { font: 600 16px/20px var(--sans); min-width: 22px; text-align: center; color: var(--gov); }
 .dp .dp-struck { text-decoration: line-through; color: var(--ink-muted); }
 .dp .dp-isdone .ld-meta { color: var(--ink-muted); }
-.dp .dp-donetag { font: 600 11px/16px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gov); margin-right: 8px; text-decoration: none; display: inline-block; }
-/* Afronden is een knop met woord, geen vinkvak: selecteren (plannen) en afronden mogen niet op elkaar lijken. */
-.dp .dp-act { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: 12px; white-space: nowrap; }
+.dp .dp-donetag { font: 600 12px/16px var(--sans); color: var(--gov); margin-right: 8px; text-decoration: none; display: inline-block; }
+.dp .dp-act { min-height: 44px; padding: 8px 16px; font-size: 14px; white-space: nowrap; }
+.dp .dp-act.dp-complete { background: var(--gov-tint); color: var(--gov); }
 .dp .dp-src { color: var(--ink-faint); }
 .dp .dp-agent {
-  margin-left: 8px; padding: 1px 5px; border: 1.5px solid var(--gov); color: var(--gov);
-  font: 600 10px/12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; vertical-align: 2px;
+  margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--gov-tint); color: var(--gov);
+  font: 600 11px/16px var(--sans); white-space: nowrap; vertical-align: 1px;
 }
-.dp .dp-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.dp .dp-meter { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1.5px solid var(--rule-strong); background: var(--paper-raised); --t: var(--gov); }
-.dp .dp-meter.dp-tight { --t: var(--accent); }
-.dp .dp-meter.dp-over { --t: var(--sev-critical); border-color: var(--sev-critical); }
+.dp .dp-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dp .dp-meter { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--paper-raised); --t: var(--gov-fill); }
+.dp .dp-meter.dp-tight { --t: #f59e0b; }
+.dp .dp-meter.dp-over { --t: var(--sev-critical); background: var(--sev-tint); }
 .dp .dp-mhead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-.dp .dp-word { margin-left: auto; font: 600 12px/16px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--t); }
-.dp .dp-track { height: 10px; background: repeating-linear-gradient(90deg, var(--rule) 0 2px, transparent 2px 8px); border: 1px solid var(--rule-strong); }
-.dp .dp-track i { display: block; height: 100%; background: var(--t); }
+.dp .dp-mhead .ld-label { color: var(--ink); font-weight: 600; font-size: 15px; }
+.dp .dp-word { margin-left: auto; font: 600 13px/18px var(--sans); color: var(--t); }
+.dp .dp-track { height: 6px; border-radius: 3px; background: var(--rule-strong); overflow: hidden; }
+.dp .dp-track i { display: block; height: 100%; border-radius: 3px; background: var(--t); }
 .dp .dp-agents.dp-over { color: var(--accent); font-weight: 600; }
-.dp .dp-foot { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding-bottom: 32px; }
-.dp .dp-done { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; border-style: solid; }
+.dp .dp-foot { display: flex; flex-direction: column; gap: 10px; align-items: stretch; padding-bottom: 16px; }
+.dp .dp-foot > .ld-btn { min-height: 52px; font-size: 16px; }
+.dp .dp-foot > .ld-meta { align-self: flex-start; }
+@media (min-width: 768px) {
+  .dp .dp-foot { align-items: flex-start; }
+}
+.dp .dp-done { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .dp .dp-done p { margin: 0; }
 @media (max-width: 560px) {
-  .dp .dp-item { grid-template-columns: auto minmax(0, 1fr); }
-  .dp .dp-item .ld-acts { grid-column: 2; justify-content: flex-start; }
+  /* Op de telefoon blijft afronden op dezelfde regel, rechts, binnen duimbereik. */
+  .dp .dp-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .dp .dp-item .ld-acts { grid-column: auto; justify-content: flex-end; }
 }
 /* De gedeelde vlag begint met "? " (voor "nog controleren"); hier is het een feit, geen vraag. */
 .dp .ld-flag::before { content: none; }
+.dp .ld-flag { background: var(--sev-tint); color: var(--sev-critical); }
 .dp .dp-time { min-width: 92px; color: var(--ink-muted); }
 
 /* Tijdlijn: tijd · balk · inhoud · knoppen. Hoogte volgt de duur (begrensd); werk en privé verschillen in vorm én kleur. */
 .dp .dp-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dp .dp-tl-row {
-  display: grid; grid-template-columns: 52px 6px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start;
-  padding: 8px 12px 8px 0; border: 1.5px solid var(--rule-strong); background: var(--paper-raised);
+  display: grid; grid-template-columns: 52px 4px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start;
+  padding: 10px 12px 10px 0; border-radius: 14px; background: var(--paper-raised);
 }
-.dp .dp-tl-time { padding-left: 10px; font-size: 12px; line-height: 16px; }
-.dp .dp-tl-bar { align-self: stretch; background: var(--gov); }
+.dp .dp-tl-time { padding-left: 12px; font-size: 12px; line-height: 16px; }
+.dp .dp-tl-bar { align-self: stretch; border-radius: 2px; background: var(--gov-fill); }
 .dp .dp-tl-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.dp .dp-tl-personal .dp-tl-bar { background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 12px); }
-.dp .dp-tl-event { background: var(--paper-sunken); border-style: dashed; }
+.dp .dp-tl-personal .dp-tl-bar { background: repeating-linear-gradient(180deg, #f59e0b 0 8px, transparent 8px 12px); }
+.dp .dp-tl-event { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .dp .dp-tl-event .dp-tl-bar { background: var(--ink-faint); }
-.dp .dp-tl-free { border: none; background: none; padding-top: 2px; padding-bottom: 2px; align-items: center; }
-.dp .dp-tl-free .dp-tl-bar { background: repeating-linear-gradient(180deg, var(--rule) 0 2px, transparent 2px 6px); min-height: 20px; }
-.dp .dp-tl-past { opacity: 0.55; }
-.dp .dp-tl-now { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
-.dp .dp-tl-now::after { content: ''; flex: 1; border-top: 2px solid var(--accent); }
-.dp .dp-tl-now span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.dp .dp-tl-free { background: none; padding-top: 2px; padding-bottom: 2px; align-items: center; }
+.dp .dp-tl-free .dp-tl-bar { background: repeating-linear-gradient(180deg, var(--rule-strong) 0 2px, transparent 2px 6px); min-height: 20px; }
+.dp .dp-tl-past { opacity: 0.5; }
+.dp .dp-tl-now { display: flex; align-items: center; gap: 8px; color: var(--sev-critical); font-weight: 600; }
+.dp .dp-tl-now::after { content: ''; flex: 1; border-top: 2px solid var(--sev-critical); }
+.dp .dp-tl-now span { font-size: 12px; }
 @media (max-width: 560px) {
-  .dp .dp-tl-row { grid-template-columns: 48px 6px minmax(0, 1fr); }
+  .dp .dp-tl-row { grid-template-columns: 48px 4px minmax(0, 1fr); }
   .dp .dp-tl-row .ld-acts { grid-column: 3; justify-content: flex-start; }
+}
+.dp .dp-date::first-letter { text-transform: uppercase; }
+
+/* Plan-vinkvak in dezelfde vorm als de taakvinkjes elders in de app (afgerond vierkant). */
+.dp .dp-check {
+  appearance: none; -webkit-appearance: none; display: grid; place-content: center;
+  border: 1.6px solid var(--rule-strong); border-radius: 7px; background: var(--paper);
+}
+.dp .dp-check:checked { background: var(--gov-fill); border-color: var(--gov-fill); }
+.dp .dp-check:checked::after { content: '✓'; color: #fff; font: 700 14px/1 var(--sans); }
+/* Smal scherm: afronden wordt een ronde ✓-knop (vorm verschilt van het vierkante plan-vinkvak); het woord staat in aria-label. */
+@media (max-width: 560px) {
+  .dp .dp-act:is(.dp-complete, .dp-reopen) { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 17px; }
+  .dp .dp-act .dp-word-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
