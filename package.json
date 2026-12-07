@@ -54,6 +54,9 @@
   "license": "MIT",
   "description": "A Things 3-style task app for Postgram",
   "overrides": {
-    "source-map-js": "^1.2.2"
+    "source-map-js": "^1.2.2",
+    "workbox-build": {
+      "glob": "^14.0.6"
+    }
   }
 }
