@@ -70,8 +70,11 @@
   appearance: none; -webkit-appearance: none; display: grid; place-content: center;
   border: 1.6px solid var(--rule-strong); border-radius: 7px; background: var(--paper);
 }
-.dp .dp-check:checked { background: var(--gov-fill); border-color: var(--gov-fill); }
-.dp .dp-check:checked::after { content: '✓'; color: #fff; font: 700 14px/1 var(--sans); }
+/* Vinkje als achtergrond: ::after op <input> werkt niet in Firefox. */
+.dp .dp-check:checked {
+  border-color: var(--gov-fill);
+  background: var(--gov-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 15px no-repeat;
+}
 /* Smal scherm: afronden wordt een ronde ✓-knop (vorm verschilt van het vierkante plan-vinkvak); het woord staat in aria-label. */
 @media (max-width: 560px) {
   .dp .dp-act:is(.dp-complete, .dp-reopen) { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 17px; }

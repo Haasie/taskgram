@@ -4,7 +4,7 @@ import type { ChecklistItem, Task, Visibility } from '../../shared/types.js';
 import { formatDeadline, formatShort } from '../../shared/dates.js';
 import { describeRule } from '../../shared/recurrence.js';
 import { AREAS } from '../lib/lists';
-import { deleteTask, duplicateTask, updateTask } from '../lib/queries';
+import { deleteTask, duplicateTask, reopenTask, updateTask } from '../lib/queries';
 import { checklist, deadline, isEvening, isFavorite, percentDone, priority, projectId, startDate } from '../../shared/taskFields.js';
 import { PRIORITY_TEXT, PRIORITY_TINT, PrioritySelect } from './Priority';
 import { joinContent, newId, splitContent } from '../lib/task';
@@ -87,6 +87,8 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
         : { icon: <Star size={14} className="fill-amber-400 text-amber-400" />, label: t('when.today') };
     if (start) return { icon: <CalendarDays size={14} className="text-rose-500" />, label: formatShort(start, ui.today) };
     if (task.status === 'inbox') return { icon: null, label: t('list.inbox') };
+    if (task.status === 'scheduled') return { icon: <CalendarDays size={14} className="text-rose-500" />, label: t('section.scheduledUndated') };
+    if (task.status === 'done') return { icon: null, label: t('list.logbook') };
     return { icon: null, label: t('list.anytime') };
   })();
   const startBreakdown = () => {
@@ -103,14 +105,20 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
             type="button"
             role="checkbox"
             aria-checked={task.status === 'done'}
-            aria-label={t('task.complete')}
+            aria-label={task.status === 'done' ? t('task.toggleOpen') : t('task.complete')}
             onClick={() => {
               save();
+              // Een afgeronde taak heropent, net als het vinkvak in de lijst.
+              if (task.status === 'done') return void reopenTask(task.id);
               ui.complete(task);
               onDone?.();
             }}
-            className={`relative mt-1 grid size-[22px] shrink-0 place-items-center rounded-[7px] border-[1.6px] before:absolute before:-inset-2.5 before:content-[''] ${PRIORITY_TINT[prio] ?? 'border-zinc-300 dark:border-zinc-600'}`}
-          />
+            className={`relative mt-1 grid size-[22px] shrink-0 place-items-center rounded-[7px] border-[1.6px] text-white before:absolute before:-inset-2.5 before:content-[''] ${
+              task.status === 'done' ? 'border-sky-500 bg-sky-500' : PRIORITY_TINT[prio] ?? 'border-zinc-300 dark:border-zinc-600'
+            }`}
+          >
+            {task.status === 'done' && <Check size={15} strokeWidth={3.5} />}
+          </button>
         )}
         <textarea
           ref={titleRef}
