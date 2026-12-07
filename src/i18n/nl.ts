@@ -462,4 +462,13 @@ export const nl = {
   'breakdown.cancel': 'Sluiten',
   'breakdown.privacy': 'Alleen de titel gaat naar de AI, niet je notities of checklist.',
   'breakdown.added': '{n} stapjes toegevoegd aan de checklist',
+
+  // Tabbalk en taakpaneel
+  'tabs.label': 'Hoofdnavigatie',
+  'tabs.planning': 'Planning',
+  'task.none': 'Geen',
+  'task.pinned': 'Vastgepind',
+  'task.more': 'Meer',
+  'list.filterTags': 'Filter op label',
+  'sidebar.overdue': '{n} te laat',
 } as const;

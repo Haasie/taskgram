@@ -16,11 +16,29 @@
 
 :root {
   --surface: #ffffff;
+  /* iOS-achtige gegroepeerde achtergrond voor kaarten en velden. */
+  --surface-2: #f4f4f5;
+  /* Liquid Glass: doorschijnend, vervaagd, met een lichtrand. */
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --glass-line: rgba(0, 0, 0, 0.06);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  /* Hoogte van de zwevende tabbalk inclusief marge; inhoud houdt hier rekening mee. */
+  --tabbar-space: calc(88px + env(safe-area-inset-bottom));
   color-scheme: light dark;
   -webkit-tap-highlight-color: transparent;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --surface: #18181b; }
+  :root {
+    --surface: #000000;
+    --surface-2: #1c1c1e;
+    --glass-bg: rgba(44, 44, 46, 0.55);
+    --glass-bg-strong: rgba(36, 36, 38, 0.85);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --glass-line: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
 }
 
 html, body {
@@ -30,8 +48,28 @@ html, body {
 }
 
 @layer components {
+  /* Liquid Glass-oppervlak: tabbalk, zwevende knoppen, sheets en pillen. */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge), inset 0 0 0 0.5px var(--glass-line);
+  }
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge), inset 0 0 0 0.5px var(--glass-line);
+  }
+  /* Getinte glasknop (de + naast de tabbalk). */
+  .glass-tint {
+    background: rgba(14, 165, 233, 0.88);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700;
+    @apply inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-[13px] font-medium text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700;
   }
   .chip-active {
     @apply bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300;
@@ -46,7 +84,7 @@ html, body {
     @apply grid size-8 place-items-center rounded-md hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200;
   }
   .btn {
-    @apply rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 dark:hover:bg-zinc-800;
+    @apply rounded-full px-4 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 dark:hover:bg-zinc-800;
   }
   .focus-btn {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-zinc-100 px-5 text-[15px] font-semibold text-zinc-700 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-200;
@@ -58,7 +96,7 @@ html, body {
     @apply bg-sky-500 text-white hover:bg-sky-600 dark:hover:bg-sky-600;
   }
   .input {
-    @apply w-full rounded-md border border-zinc-200 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-sky-400 dark:border-zinc-700;
+    @apply w-full rounded-xl border border-zinc-200 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-sky-400 dark:border-zinc-700;
   }
   .field {
     @apply flex flex-col gap-1;
@@ -66,7 +104,35 @@ html, body {
   .section-label {
     @apply text-[11px] font-semibold uppercase tracking-wide text-zinc-400;
   }
+  /* Regel in een eigenschappenlijst: label links, waarde rechts (iOS-instellingenstijl). */
+  .prop-row {
+    @apply flex min-h-11 w-full items-center justify-between gap-3 border-b border-zinc-100 py-2 text-left text-[15px] last:border-b-0 dark:border-zinc-800;
+  }
+  .prop-label {
+    @apply flex shrink-0 items-center gap-2 text-zinc-500 dark:text-zinc-400;
+  }
+  .prop-value {
+    @apply min-w-0 truncate text-right text-zinc-900 dark:text-zinc-100;
+  }
+  .prop-select {
+    @apply min-w-0 max-w-[60%] cursor-pointer appearance-none truncate bg-transparent text-right text-[15px] outline-none;
+  }
+  /* iOS-schakelaar op een gewone checkbox (role="switch"). */
+  .switch {
+    @apply relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-zinc-200 transition-colors checked:bg-emerald-500 dark:bg-zinc-700 dark:checked:bg-emerald-500;
+  }
+  .switch::after {
+    content: '';
+    @apply absolute left-[2px] top-[2px] size-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform;
+  }
+  .switch:checked::after {
+    transform: translateX(20px);
+  }
   .menu-item {
     @apply flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-700;
   }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-strong { background: var(--surface); }
 }

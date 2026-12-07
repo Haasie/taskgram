@@ -138,12 +138,8 @@ export default function DagplanningView({ today }: ModuleViewProps) {
         <header className="ld-head">
           <div className="ld-top">
             <div>
-              <div className="ld-label">{t('kicker')}</div>
-              <h1 className="ld-h1">
-                {t('title')}
-                <span className="ld-cur" aria-hidden="true" />
-              </h1>
-              <p className="ld-sub">{new Date(`${today}T12:00:00`).toLocaleDateString(i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <div className="ld-label dp-date">{new Date(`${today}T12:00:00`).toLocaleDateString(i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+              <h1 className="ld-h1">{t('title')}</h1>
             </div>
             <div className="ld-bar" role="tablist">
               {TABS.map((k) => (
@@ -532,18 +528,18 @@ function Pick({ it, on, toggle, i18n }: { it: Item; on: boolean; toggle: (id: st
   );
 }
 
-/** Afronden en ongedaan maken: een eigen knop met woord en raakvlak van minstens 44 px, los van de selectie. */
+/** Afronden en ongedaan maken: een eigen ronde knop (44 px) met woord, los van het vierkante plan-vinkvak. Op smal scherm staat het woord alleen in aria-label. */
 function CompleteButton({ it, done, onComplete, onReopen, i18n }: { it: Item; done: boolean; onComplete: () => void; onReopen: () => void; i18n: I18n }) {
   const { t } = i18n;
   return done ? (
     <button type="button" className="ld-btn ld-sec dp-act dp-reopen" aria-label={t('reopen', { title: it.title })} onClick={onReopen}>
       <span aria-hidden="true">↺ </span>
-      {t('reopenWord')}
+      <span className="dp-word-label">{t('reopenWord')}</span>
     </button>
   ) : (
     <button type="button" className="ld-btn dp-act dp-complete" aria-label={t('complete', { title: it.title })} onClick={onComplete}>
       <span aria-hidden="true">✓ </span>
-      {t('completeWord')}
+      <span className="dp-word-label">{t('completeWord')}</span>
     </button>
   );
 }

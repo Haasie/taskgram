@@ -11,6 +11,8 @@ export type Ui = {
   allTags: string[];
   selectedId: string | null;
   expandedId: string | null;
+  /** Breed scherm: taken klappen in de lijst open. Smal: taken openen als sheet. */
+  isDesktop: boolean;
   select: (id: string | null) => void;
   expand: (id: string | null) => void;
   openPicker: (state: NonNullable<PickerState>) => void;

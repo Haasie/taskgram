@@ -43,6 +43,8 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { TaskRow } from './components/TaskRow';
 import { Toasts } from './components/Toasts';
 import { UpdateBar } from './components/UpdateBar';
+import { TabBar, isTabRoute } from './components/TabBar';
+import { TaskEditor } from './components/TaskEditor';
 import { FocusTimer } from './components/FocusTimer';
 import { getFocus, startFocus } from './lib/focus';
 import { isListedProject, projectTitle, UiContext, type Ui } from './components/UiContext';
@@ -120,6 +122,12 @@ export function App() {
   useEffect(() => {
     if (isDesktop && route.kind === 'home') navigate({ kind: 'today' });
   }, [isDesktop, route.kind, navigate]);
+
+  // Op de telefoon opent de app op Vandaag; "Lijsten" (#/) blijft gewoon bereikbaar via de tabbalk.
+  useEffect(() => {
+    if (!isDesktop && !window.location.hash.replace(/^#/, '')) navigate({ kind: 'today' }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openModule = useCallback((id: string) => navigate({ kind: 'module', id }), [navigate]);
   useStartupModule(route.kind, openModule);
@@ -204,6 +212,7 @@ export function App() {
       allTags,
       selectedId,
       expandedId,
+      isDesktop,
       select: setSelectedId,
       expand: (id) => {
         setExpandedId(id);
@@ -213,7 +222,7 @@ export function App() {
       complete,
       openTask
     }),
-    [today, projects, projectsById, tasksById, allTags, selectedId, expandedId, complete, openTask]
+    [today, projects, projectsById, tasksById, allTags, selectedId, expandedId, isDesktop, complete, openTask]
   );
 
   const newProject = useCallback(
@@ -429,7 +438,13 @@ export function App() {
       return <ViewTitle icon={<Box size={26} className="text-zinc-400" />} title={AREAS.find((a) => a.id === view.area)?.label ?? ''} />;
     }
     const { label, Icon, color } = LIST_META[view.kind];
-    return <ViewTitle icon={<Icon size={26} className={`${color} ${view.kind === 'today' ? 'fill-amber-400' : ''}`} />} title={label} />;
+    return (
+      <ViewTitle
+        icon={<Icon size={26} className={`${color} ${view.kind === 'today' ? 'fill-amber-400' : ''}`} />}
+        title={label}
+        kicker={view.kind === 'today' ? formatLong(today) : undefined}
+      />
+    );
   })();
 
   const emptyTextForView = (v: View): string => {
@@ -481,6 +496,7 @@ export function App() {
         renderRow={renderRow}
         showProject={view.kind !== 'project'}
         showWhen={view.kind !== 'today' && view.kind !== 'upcoming'}
+        hideEmptySections={view.kind === 'upcoming'}
         emptyText={emptyTextForView(view)}
       >
         {areaProjects.length > 0 && (
@@ -533,7 +549,7 @@ export function App() {
             <aside className={`${isDesktop ? 'sticky top-0 h-dvh w-64 shrink-0 border-r border-zinc-200 bg-zinc-100/70 dark:border-zinc-800 dark:bg-zinc-900/60' : 'w-full'}`}>
               {!isDesktop && (
                 <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))]">
-                  <h1 className="text-2xl font-bold">{t('app.name')}</h1>
+                  <h1 className="text-[30px] font-bold tracking-tight">{t('app.lists')}</h1>
                   <button type="button" onClick={() => setSettingsOpen(true)} className="icon-btn text-zinc-500" title={t('sidebar.settings')} aria-label={t('sidebar.settings')}>
                     <Settings size={20} />
                   </button>
@@ -556,11 +572,19 @@ export function App() {
           {(isDesktop || route.kind !== 'home') && (
             <main className="min-w-0 flex-1" onClick={(e) => e.target === e.currentTarget && setExpandedId(null)}>
               {!isDesktop && (
-                <div className="sticky top-0 z-20 flex items-center justify-between bg-[var(--surface)]/90 px-2 pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur">
-                  <button type="button" onClick={() => navigate({ kind: 'home' })} className="flex items-center gap-0.5 py-1 text-sky-600">
-                    <ChevronLeft size={22} /> {t('app.lists')}
-                  </button>
-                  <div className="pr-2">
+                <div className="pointer-events-none sticky top-0 z-20 flex min-h-11 items-center justify-between px-3 pb-1 pt-[max(0.5rem,env(safe-area-inset-top))]">
+                  {isTabRoute(route) ? (
+                    <span />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate({ kind: 'home' })}
+                      className="glass pointer-events-auto flex h-10 items-center gap-0.5 rounded-full pl-2 pr-4 text-[15px] font-medium text-sky-600 active:scale-95 dark:text-sky-400"
+                    >
+                      <ChevronLeft size={22} /> {t('app.lists')}
+                    </button>
+                  )}
+                  <div className="pointer-events-auto pr-1">
                     <SyncIndicator onOpenConflicts={() => setConflictDialogOpen(true)} />
                   </div>
                 </div>
@@ -588,14 +612,20 @@ export function App() {
         </DragOverlay>
       </DndContext>
 
-      {route.kind !== 'module' && <button
-        type="button"
-        onClick={openEntry}
-        aria-label={t('task.newTask')}
-        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-30 grid size-14 place-items-center rounded-full bg-sky-500 text-white shadow-lg shadow-sky-500/30 transition-transform active:scale-95 md:size-12"
-      >
-        <Plus size={26} />
-      </button>}
+      {isDesktop && route.kind !== 'module' && (
+        <button
+          type="button"
+          onClick={openEntry}
+          aria-label={t('task.newTask')}
+          className="glass-tint fixed bottom-6 right-6 z-30 grid size-12 place-items-center rounded-full text-white transition-transform active:scale-95"
+        >
+          <Plus size={26} />
+        </button>
+      )}
+      {!isDesktop && <TabBar route={route} tasks={tasks} today={today} onNavigate={navigate} onNew={openEntry} showNew={route.kind !== 'module'} />}
+      {!isDesktop && (
+        <TaskSheet task={expandedId ? tasksById.get(expandedId) ?? null : null} onClose={() => setExpandedId(null)} />
+      )}
       {isDesktop && (
         <button type="button" onClick={() => setHelpOpen(true)} className="fixed bottom-6 left-[17rem] z-30 icon-btn text-zinc-400" title={`${t('shortcuts.title')} (?)`}>
           <Keyboard size={18} />
@@ -615,13 +645,29 @@ export function App() {
   );
 }
 
-function ViewTitle({ icon, title, children }: { icon: React.ReactNode; title: string; children?: React.ReactNode }) {
+function ViewTitle({ icon, title, kicker, children }: { icon: React.ReactNode; title: string; kicker?: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex items-center gap-3">
-      {icon}
-      <h2 className="flex-1 text-[26px] font-bold tracking-tight">{title}</h2>
-      {children}
+    <div className="mb-6">
+      {kicker && <p className="mb-0.5 text-[13px] font-medium text-zinc-400">{kicker}</p>}
+      <div className="flex items-center gap-3">
+        {icon}
+        <h2 className="flex-1 text-[30px] font-bold leading-tight tracking-tight md:text-[26px]">{title}</h2>
+        {children}
+      </div>
     </div>
+  );
+}
+
+/** Op de telefoon opent een taak als sheet van onderen, met dezelfde editor als op desktop. */
+function TaskSheet({ task, onClose }: { task: Task | null; onClose: () => void }) {
+  return (
+    <Modal open={!!task} onClose={onClose} label={task ? splitContent(task.content).title : ''} wide>
+      {task && (
+        <div className="px-5 pb-5 pt-1">
+          <TaskEditor key={task.id} task={task} variant="sheet" onDone={onClose} />
+        </div>
+      )}
+    </Modal>
   );
 }
 
