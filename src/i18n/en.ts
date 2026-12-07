@@ -472,5 +472,5 @@ export const en: Record<keyof typeof nl, string> = {
   'task.pinned': 'Pinned',
   'task.more': 'More',
   'list.filterTags': 'Filter by label',
-  'sidebar.overdue': '{n} overdue',
+  'sidebar.countOverdue': '{count} tasks, {n} overdue',
 };
