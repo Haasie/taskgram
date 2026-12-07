@@ -491,12 +491,14 @@ export function App() {
     const areaProjects = view.kind === 'area' ? projects.filter((p) => p.visibility === view.area && p.status !== 'done') : [];
     return (
       <ListView
+        key={viewKey}
         header={header}
         sections={sections}
         renderRow={renderRow}
         showProject={view.kind !== 'project'}
         showWhen={view.kind !== 'today' && view.kind !== 'upcoming'}
-        hideEmptySections={view.kind === 'upcoming'}
+        // Op desktop blijven lege dagen staan: het zijn sleepdoelen om een taak in te plannen.
+        hideEmptySections={view.kind === 'upcoming' && !isDesktop}
         emptyText={emptyTextForView(view)}
       >
         {areaProjects.length > 0 && (

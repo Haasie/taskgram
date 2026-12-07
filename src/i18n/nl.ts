@@ -470,5 +470,5 @@ export const nl = {
   'task.pinned': 'Vastgepind',
   'task.more': 'Meer',
   'list.filterTags': 'Filter op label',
-  'sidebar.overdue': '{n} te laat',
+  'sidebar.countOverdue': '{count} taken, waarvan {n} te laat',
 } as const;

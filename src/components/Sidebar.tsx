@@ -43,7 +43,7 @@ function Item({ id, active, onClick, icon, label, count, alert }: { id: string; 
       <span className="flex-1 truncate">{label}</span>
       {/* Eén getal; rood als er iets te laat is, zodat je niet twee tellers hoeft te lezen. */}
       {alert ? (
-        <span className="min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-[11px] leading-5 font-semibold text-white" title={t('sidebar.overdue', { n: alert })}>
+        <span className="min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-[11px] leading-5 font-semibold text-white" title={t('sidebar.countOverdue', { count: (count ?? 0) || alert, n: alert })}>
           {(count ?? 0) || alert}
         </span>
       ) : (

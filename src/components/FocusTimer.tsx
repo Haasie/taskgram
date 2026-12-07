@@ -206,7 +206,7 @@ export function FocusTimer() {
         type="button"
         onClick={() => setFocus({ ...focus, minimized: false })}
         aria-label={t('focus.expand')}
-        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[70vw] -translate-x-1/2 items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-sm shadow-lg ring-1 ring-zinc-200 animate-fade md:max-w-md dark:bg-zinc-900 dark:ring-zinc-700"
+        className="fixed bottom-[calc(var(--tabbar-space)+0.5rem)] left-1/2 z-40 md:bottom-6 flex max-w-[70vw] -translate-x-1/2 items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-sm shadow-lg ring-1 ring-zinc-200 animate-fade md:max-w-md dark:bg-zinc-900 dark:ring-zinc-700"
       >
         <Donut fraction={fraction} size={26} tone={tone} />
         <span className="font-semibold tabular-nums">{formatClock(left)}</span>
