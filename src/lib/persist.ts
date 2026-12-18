@@ -18,6 +18,8 @@ export const persistOptions: PersistQueryClientProviderProps['persistOptions'] =
   // Per build vernieuwd: een nieuwe versie leest nooit offline gegevens in een oud formaat.
   buster: typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 'dev',
   dehydrateOptions: {
-    shouldDehydrateQuery: (q) => ['tasks', 'projects', 'me', 'logbook', 'modules'].includes(String(q.queryKey[0]))
+    // Modules kiezen zelf met `meta: { persist: true }` (alleen voor alleen-lezen data die offline nuttig is).
+    shouldDehydrateQuery: (q) =>
+      ['tasks', 'projects', 'me', 'logbook', 'modules'].includes(String(q.queryKey[0])) || q.meta?.persist === true
   }
 };
