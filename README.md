@@ -86,6 +86,7 @@ allows task operations (plus read-only knowledge search for linking).
 | Saved filters | stored per device in the browser (`localStorage`) |
 | Module on/off | `modules.json` in `DATA_DIR` on the Taskgram server |
 | Leesdossier book | a `document` tagged `book`; fields in `metadata` (`title`, `author`, `status` = `te-lezen`/`lezend`/`uit`/`gestaakt`, `cat`, `rating` 0–5, `progress` 0–100, `order` (0 = not queued), `note`, `src`, `verify`, `started`, `done_at`, `updated`, `vault_path`); `content` is "title — author" plus the note |
+| Referentie item | a `document` tagged `vastpinnen` (configurable); title from `metadata.title` or the first line of `content`, order from `metadata.order`; read-only |
 | Context | `metadata.context` plus linked Postgram entities (edges) |
 
 ## Getting started
