@@ -273,14 +273,16 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
             {task.metadata.recurrence ? describeRule(task.metadata.recurrence, lang) : t('task.none')}
           </span>
         </button>
-        <button type="button" className="prop-row" onClick={() => setShowDelegation((v) => !v)}>
-          <span className="prop-label">
-            <Bot size={16} /> {t('delegation.rowLabel')}
-          </span>
-          <span className={`prop-value ${delegation(task) ? delegationStatusClass(delegation(task)!) : '!text-zinc-400'}`}>
-            {delegation(task) ? delegationStatusLabel(delegation(task)!) : t('task.none')}
-          </span>
-        </button>
+        {(task.status !== 'done' || delegation(task)) && (
+          <button type="button" className="prop-row" onClick={() => setShowDelegation((v) => !v)}>
+            <span className="prop-label">
+              <Bot size={16} /> {t('delegation.rowLabel')}
+            </span>
+            <span className={`prop-value ${delegation(task) ? delegationStatusClass(delegation(task)!) : '!text-zinc-400'}`}>
+              {delegation(task) ? delegationStatusLabel(delegation(task)!) : t('task.none')}
+            </span>
+          </button>
+        )}
         <label className="prop-row cursor-pointer">
           <span className="prop-label">
             <Pin size={16} /> {t('task.pinned')}
@@ -296,7 +298,13 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
         </label>
       </div>
 
-      {showDelegation && <DelegationPanel task={task} onClose={() => setShowDelegation(false)} />}
+      {showDelegation && (
+        <DelegationPanel
+          task={task}
+          onClose={() => setShowDelegation(false)}
+          getPendingContent={() => joinContent(contentRef.current.title || initial.title || 'Nieuwe taak', contentRef.current.notes)}
+        />
+      )}
 
       <details className="group rounded-2xl bg-black/[0.035] px-4 py-3 dark:bg-white/[0.06]">
         <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] text-zinc-500 [&::-webkit-details-marker]:hidden">

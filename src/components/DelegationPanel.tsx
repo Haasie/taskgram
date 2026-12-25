@@ -50,7 +50,15 @@ function safeHttpsUrl(url?: string | null): string | null {
   return url.startsWith('https://') ? url : null;
 }
 
-export function DelegationPanel({ task, onClose }: { task: Task; onClose: () => void }) {
+export function DelegationPanel({
+  task,
+  onClose,
+  getPendingContent
+}: {
+  task: Task;
+  onClose: () => void;
+  getPendingContent?: () => string;
+}) {
   const current = delegation(task);
   const [target, setTarget] = useState<DelegationTarget>(current?.target ?? 'auto');
   const [mode, setMode] = useState<DelegationMode>(current?.mode ?? 'prepare');
@@ -62,14 +70,22 @@ export function DelegationPanel({ task, onClose }: { task: Task; onClose: () => 
     const nextTags = task.tags.some((tag) => tag.toLowerCase() === 'agent') ? task.tags : [...task.tags, 'agent'];
     const nextDelegation: TaskDelegation = {
       target,
+      resolved_target: null,
       mode,
       status: 'queued',
       project: project.trim() || null,
       instruction: instruction.trim() || null,
+      summary: null,
+      error: null,
       queued_at: new Date().toISOString(),
       prev_status: task.status === 'waiting' ? current?.prev_status ?? 'next' : task.status
     };
-    void updateTask(task, { tags: nextTags, metadata: { delegation: nextDelegation } });
+    const nextContent = getPendingContent?.();
+    void updateTask(task, {
+      ...(nextContent && nextContent !== task.content ? { content: nextContent } : {}),
+      tags: nextTags,
+      metadata: { delegation: nextDelegation }
+    });
     showToast(t('delegation.queuedToast'));
     setEditing(false);
   };

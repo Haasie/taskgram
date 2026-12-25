@@ -42,7 +42,7 @@ const delegationSchema = z
     status: z.enum(['queued', 'running', 'needs_input', 'review', 'done', 'failed']),
     project: z.string().trim().max(100).nullable().optional(),
     instruction: z.string().trim().max(1000).nullable().optional(),
-    url: z.string().max(500).nullable().optional(),
+    url: z.string().max(500).refine((v) => v.startsWith('https://'), 'URL must start with https://').nullable().optional(),
     external_id: z.string().max(200).nullable().optional(),
     workspace_id: z.string().max(200).nullable().optional(),
     summary: z.string().max(1000).nullable().optional(),
