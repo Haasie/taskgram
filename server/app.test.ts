@@ -432,3 +432,20 @@ describe('foutlogging', () => {
     }
   });
 });
+
+describe('delegation validation', () => {
+  it('rejects non-https delegation URLs and unknown targets', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    for (const delegation of [
+      { target: 'kennis', mode: 'prepare', status: 'queued', url: 'javascript:alert(1)' },
+      { target: 'unknown_agent', mode: 'prepare', status: 'queued' }
+    ]) {
+      const res = await app.request(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { ...authed, 'x-requested-with': 'taskgram', 'content-type': 'application/json' },
+        body: JSON.stringify({ version: 1, metadata: { delegation } })
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+});

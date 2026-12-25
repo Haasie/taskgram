@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from './types.js';
-import { completionDay } from './taskFields.js';
+import { completionDay, delegation } from './taskFields.js';
 
 function makeTask(completedAtVal?: string | null, updatedAt = 'garbage'): Task {
   return {
@@ -35,5 +35,21 @@ describe('completionDay', () => {
   it("returns null for '' and 'garbage'", () => {
     expect(completionDay(makeTask('', 'garbage'))).toBeNull();
     expect(completionDay(makeTask('garbage', 'garbage'))).toBeNull();
+  });
+});
+
+describe('delegation', () => {
+  it('returns null when absent or malformed', () => {
+    expect(delegation(makeTask())).toBeNull();
+    const malformed = { ...makeTask(), metadata: { delegation: { target: 'kennis' } } } as unknown as Task;
+    expect(delegation(malformed)).toBeNull();
+  });
+
+  it('returns valid delegation metadata', () => {
+    const task: Task = {
+      ...makeTask(),
+      metadata: { delegation: { target: 'paseo', mode: 'prepare', status: 'queued', project: 'taskgram' } }
+    };
+    expect(delegation(task)).toEqual({ target: 'paseo', mode: 'prepare', status: 'queued', project: 'taskgram' });
   });
 });

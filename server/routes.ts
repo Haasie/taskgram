@@ -34,6 +34,26 @@ const recurrenceSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('after_completion'), every: z.number().int().min(1).max(365), unit: z.enum(['day', 'week']) }).strict()
 ]);
 
+const delegationSchema = z
+  .object({
+    target: z.enum(['auto', 'kennis', 'werk', 'homelab', 'mail', 'financien', 'assistant', 'paseo', 'antigravity', 'claudecode']),
+    resolved_target: z.string().max(40).nullable().optional(),
+    mode: z.enum(['research', 'prepare', 'execute']),
+    status: z.enum(['queued', 'running', 'needs_input', 'review', 'done', 'failed']),
+    project: z.string().trim().max(100).nullable().optional(),
+    instruction: z.string().trim().max(1000).nullable().optional(),
+    url: z.string().max(500).refine((v) => v.startsWith('https://'), 'URL must start with https://').nullable().optional(),
+    external_id: z.string().max(200).nullable().optional(),
+    workspace_id: z.string().max(200).nullable().optional(),
+    summary: z.string().max(1000).nullable().optional(),
+    error: z.string().max(500).nullable().optional(),
+    queued_at: z.string().max(40).nullable().optional(),
+    started_at: z.string().max(40).nullable().optional(),
+    updated_at: z.string().max(40).nullable().optional(),
+    prev_status: z.string().max(40).nullable().optional()
+  })
+  .strict();
+
 const metadataPatch = z
   .object({
     context: z.string().max(4000).nullable(),
@@ -51,7 +71,8 @@ const metadataPatch = z
     reminder_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
     priority: z.number().int().min(0).max(5).nullable(),
     percent_done: z.number().int().min(0).max(100).nullable(),
-    favorite: z.boolean().nullable()
+    favorite: z.boolean().nullable(),
+    delegation: delegationSchema.nullable()
   })
   .partial()
   .strict();
