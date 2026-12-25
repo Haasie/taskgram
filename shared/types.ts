@@ -30,6 +30,40 @@ export type Task = {
   updatedAt: string;
 };
 
+export type DelegationTarget =
+  | 'auto'
+  | 'kennis'
+  | 'werk'
+  | 'homelab'
+  | 'mail'
+  | 'financien'
+  | 'assistant'
+  | 'paseo'
+  | 'antigravity'
+  | 'claudecode';
+
+export type DelegationMode = 'research' | 'prepare' | 'execute';
+
+export type DelegationStatus = 'queued' | 'running' | 'needs_input' | 'review' | 'done' | 'failed';
+
+export type TaskDelegation = {
+  target: DelegationTarget;
+  resolved_target?: string | null;
+  mode: DelegationMode;
+  status: DelegationStatus;
+  project?: string | null;
+  instruction?: string | null;
+  url?: string | null;
+  external_id?: string | null;
+  workspace_id?: string | null;
+  summary?: string | null;
+  error?: string | null;
+  queued_at?: string | null;
+  started_at?: string | null;
+  updated_at?: string | null;
+  prev_status?: string | null;
+};
+
 /** Velden die deze app in Postgram-metadata gebruikt. Overige keys blijven onaangeroerd. */
 export type TaskMetadata = {
   context?: string | null;
@@ -49,6 +83,8 @@ export type TaskMetadata = {
   /** Voortgang in procenten (0–100, stappen van 10). */
   percent_done?: number | null;
   favorite?: boolean | null;
+  /** Delegatie aan MindRoom-agent of Paseo. */
+  delegation?: TaskDelegation | null;
   [key: string]: unknown;
 };
 

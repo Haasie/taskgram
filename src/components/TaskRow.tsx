@@ -1,11 +1,12 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Bell, Check, Flag, ListChecks, Pin, Moon, Repeat, StickyNote, Star } from 'lucide-react';
+import { Bell, Bot, Check, Flag, ListChecks, Pin, Moon, Repeat, StickyNote, Star } from 'lucide-react';
 import { memo, useRef, useState, type PointerEvent } from 'react';
 import type { Task } from '../../shared/types.js';
 import { addDays, formatDeadline, formatShort } from '../../shared/dates.js';
 import { reopenTask } from '../lib/queries';
-import { checklist, deadline, isEvening, isFavorite, percentDone, priority, projectId, startDate } from '../../shared/taskFields.js';
+import { checklist, deadline, delegation, isEvening, isFavorite, percentDone, priority, projectId, startDate } from '../../shared/taskFields.js';
+import { delegationStatusClass, delegationStatusLabel } from './DelegationPanel';
 import { PRIORITY_TEXT, PRIORITY_TINT, priorityLabel } from './Priority';
 import { splitContent } from '../lib/task';
 import { TaskEditor } from './TaskEditor';
@@ -80,8 +81,15 @@ export const TaskRow = memo(function TaskRow({ task, showProject = false, showWh
 
   // Eén rustige regel onder de titel: alleen wat ertoe doet, en kleur alleen samen met een woord.
   const meta: React.ReactNode[] = [];
+  const deleg = delegation(task);
+  if (deleg)
+    meta.push(
+      <span key="deleg" className={`inline-flex items-center gap-1 font-medium ${delegationStatusClass(deleg)}`}>
+        <Bot size={11} /> {delegationStatusLabel(deleg)}
+      </span>
+    );
   if (showWhen && start && start > ui.today) meta.push(<span key="start">{formatShort(start, ui.today)}</span>);
-  if (task.status === 'waiting') meta.push(<span key="waiting" className="text-violet-500">{t('task.waitingBadge')}</span>);
+  if (task.status === 'waiting' && !deleg) meta.push(<span key="waiting" className="text-violet-500">{t('task.waitingBadge')}</span>);
   if (showProject && project) meta.push(<span key="project" className="max-w-[14rem] truncate">{projectTitle(project)}</span>);
   if (due)
     meta.push(

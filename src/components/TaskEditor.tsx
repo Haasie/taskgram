@@ -1,17 +1,18 @@
-import { Bell, Box, CalendarDays, Check, ChevronRight, Copy, Flag, Gauge, Moon, Pin, Repeat, Sparkles, Star, Tag, Timer, Trash2 } from 'lucide-react';
+import { Bell, Bot, Box, CalendarDays, Check, ChevronRight, Copy, Flag, Gauge, Moon, Pin, Repeat, Sparkles, Star, Tag, Timer, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ChecklistItem, Task, Visibility } from '../../shared/types.js';
 import { formatDeadline, formatShort } from '../../shared/dates.js';
 import { describeRule } from '../../shared/recurrence.js';
 import { AREAS } from '../lib/lists';
 import { deleteTask, duplicateTask, reopenTask, updateTask } from '../lib/queries';
-import { checklist, deadline, isEvening, isFavorite, percentDone, priority, projectId, startDate } from '../../shared/taskFields.js';
+import { checklist, deadline, delegation, isEvening, isFavorite, percentDone, priority, projectId, startDate } from '../../shared/taskFields.js';
 import { PRIORITY_TEXT, PRIORITY_TINT, PrioritySelect } from './Priority';
 import { joinContent, newId, splitContent } from '../lib/task';
 import { showToast } from '../lib/toast';
 import { startFocus } from '../lib/focus';
 import { BreakdownPanel, useBreakdownAvailable } from './BreakdownPanel';
 import { Checklist } from './Checklist';
+import { DelegationPanel, delegationStatusClass, delegationStatusLabel } from './DelegationPanel';
 import { LinkedKnowledge } from './LinkedKnowledge';
 import { RecurrenceEditor } from './RecurrenceEditor';
 import { TagEditor } from './TagEditor';
@@ -34,6 +35,7 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
   const [title, setTitle] = useState(initial.title);
   const [notes, setNotes] = useState(initial.notes);
   const [showRecurrence, setShowRecurrence] = useState(false);
+  const [showDelegation, setShowDelegation] = useState(() => !!delegation(task));
   const [breakdownFor, setBreakdownFor] = useState<string | null>(null);
   const canBreakdown = useBreakdownAvailable() && task.status !== 'done';
   const [context, setContext] = useState(typeof task.metadata.context === 'string' ? task.metadata.context : '');
@@ -271,6 +273,14 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
             {task.metadata.recurrence ? describeRule(task.metadata.recurrence, lang) : t('task.none')}
           </span>
         </button>
+        <button type="button" className="prop-row" onClick={() => setShowDelegation((v) => !v)}>
+          <span className="prop-label">
+            <Bot size={16} /> {t('delegation.rowLabel')}
+          </span>
+          <span className={`prop-value ${delegation(task) ? delegationStatusClass(delegation(task)!) : '!text-zinc-400'}`}>
+            {delegation(task) ? delegationStatusLabel(delegation(task)!) : t('task.none')}
+          </span>
+        </button>
         <label className="prop-row cursor-pointer">
           <span className="prop-label">
             <Pin size={16} /> {t('task.pinned')}
@@ -285,6 +295,8 @@ export function TaskEditor({ task, variant = 'inline', onDone }: { task: Task; v
           />
         </label>
       </div>
+
+      {showDelegation && <DelegationPanel task={task} onClose={() => setShowDelegation(false)} />}
 
       <details className="group rounded-2xl bg-black/[0.035] px-4 py-3 dark:bg-white/[0.06]">
         <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] text-zinc-500 [&::-webkit-details-marker]:hidden">

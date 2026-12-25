@@ -1,4 +1,4 @@
-import type { Task } from './types.js';
+import type { Task, TaskDelegation } from './types.js';
 import { normalizeDate, toISODate } from './dates.js';
 
 export const startDate = (t: Task) => normalizeDate(t.metadata.start_date);
@@ -16,6 +16,13 @@ export const percentDone = (t: Task) =>
   typeof t.metadata.percent_done === 'number' ? Math.max(0, Math.min(100, t.metadata.percent_done)) : 0;
 export const isFavorite = (t: Task) => t.metadata.favorite === true;
 export const isOpen = (t: Task) => t.status !== 'done' && t.status !== 'archived';
+export function delegation(t: Task): TaskDelegation | null {
+  const d = t.metadata.delegation;
+  if (!d || typeof d !== 'object') return null;
+  const obj = d as Partial<TaskDelegation>;
+  if (typeof obj.target !== 'string' || typeof obj.status !== 'string') return null;
+  return obj as TaskDelegation;
+}
 
 export function isToday(t: Task, today: string): boolean {
   if (!isOpen(t) || t.status === 'someday') return false;
