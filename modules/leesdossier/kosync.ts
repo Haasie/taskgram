@@ -11,6 +11,13 @@ export type KosyncDocument = {
   filename?: string | null;
 };
 
+/** Eén regel uit GET /api/v1/progress van CrossPoint Sync: zelfde gegevens, maar `author` in plaats van `authors`. */
+export type CrosspointItem = Omit<KosyncDocument, 'authors'> & { author?: string | null };
+
+export const fromCrosspoint = ({ document, percentage, timestamp, device, title, author, filename }: CrosspointItem): KosyncDocument => ({
+  document, percentage, timestamp, device, title, authors: author, filename
+});
+
 /** Titel zonder ondertitel ("Ghost in the Wires: My Adventures…" → "Ghost in the Wires"). */
 const mainTitle = (t: string) => t.split(/\s*[:–—]\s+|\s+-\s+/)[0] ?? t;
 const titleKey = (t: string) => dedupeKey(mainTitle(t));

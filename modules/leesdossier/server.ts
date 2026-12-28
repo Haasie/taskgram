@@ -7,7 +7,7 @@ import { UpstreamError, type RawEntity } from '../../server/postgram.js';
 import { todayInZone } from '../../shared/dates.js';
 import { optionList } from '../settings.js';
 import { BOOK_STATUSES, BOOK_TAG, CATEGORY_ID, bookContent, bookFromEntity, bookMetadata, type Book, type BookPatch } from './book.js';
-import { authorsText, matchBook, syncPatch, type KosyncDocument } from './kosync.js';
+import { authorsText, fromCrosspoint, matchBook, syncPatch, type CrosspointItem, type KosyncDocument } from './kosync.js';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().trim().max(max);
@@ -57,10 +57,12 @@ function kosyncConfig(env: ModuleContext['env']) {
   return { url, user, key: createHash('md5').update(password).digest('hex') };
 }
 
-async function fetchDocuments(cfg: NonNullable<ReturnType<typeof kosyncConfig>>): Promise<KosyncDocument[]> {
+type KosyncConfig = NonNullable<ReturnType<typeof kosyncConfig>>;
+
+async function kosyncGet(cfg: KosyncConfig, path: string): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${cfg.url}/syncs/documents`, {
+    res = await fetch(`${cfg.url}${path}`, {
       headers: { 'x-auth-user': cfg.user, 'x-auth-key': cfg.key, accept: 'application/vnd.koreader.v1+json' },
       signal: AbortSignal.timeout(10_000)
     });
@@ -68,9 +70,37 @@ async function fetchDocuments(cfg: NonNullable<ReturnType<typeof kosyncConfig>>)
     throw new UpstreamError(502, 'KOSYNC_UNAVAILABLE', 'KOReader sync server is unavailable');
   }
   if (res.status === 401) throw new UpstreamError(502, 'KOSYNC_AUTH', 'KOReader sync server rejected the credentials');
-  if (!res.ok) throw new UpstreamError(502, 'KOSYNC_ERROR', `KOReader sync server responded with ${res.status}`);
-  const body = (await res.json().catch(() => null)) as { documents?: KosyncDocument[] } | null;
-  return (body?.documents ?? []).filter((d) => typeof d.document === 'string' && typeof d.percentage === 'number' && typeof d.timestamp === 'number');
+  return res;
+}
+
+const kosyncFailed = (res: Response) => new UpstreamError(502, 'KOSYNC_ERROR', `KOReader sync server responded with ${res.status}`);
+
+/** CrossPoint Sync kent /syncs/documents niet; daar staat de lijst in pagina's op /api/v1/progress. */
+async function fetchCrosspoint(cfg: KosyncConfig): Promise<KosyncDocument[]> {
+  const docs: KosyncDocument[] = [];
+  let cursor: string | null = null;
+  // Grens tegen een server die steeds een volgende pagina blijft melden.
+  for (let page = 0; page < 20; page++) {
+    const res = await kosyncGet(cfg, `/api/v1/progress?limit=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    if (!res.ok) throw kosyncFailed(res);
+    const body = (await res.json().catch(() => null)) as { items?: CrosspointItem[]; next?: string | null } | null;
+    docs.push(...(body?.items ?? []).map(fromCrosspoint));
+    cursor = body?.next ?? null;
+    if (!cursor) break;
+  }
+  return docs;
+}
+
+async function fetchDocuments(cfg: KosyncConfig): Promise<KosyncDocument[]> {
+  const res = await kosyncGet(cfg, '/syncs/documents');
+  let docs: KosyncDocument[];
+  if (res.status === 404) {
+    docs = await fetchCrosspoint(cfg);
+  } else {
+    if (!res.ok) throw kosyncFailed(res);
+    docs = ((await res.json().catch(() => null)) as { documents?: KosyncDocument[] } | null)?.documents ?? [];
+  }
+  return docs.filter((d) => typeof d.document === 'string' && typeof d.percentage === 'number' && typeof d.timestamp === 'number');
 }
 
 export function routes(ctx: ModuleContext) {

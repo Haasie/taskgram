@@ -40,7 +40,7 @@ One `document` entity per book, tagged with the **book tag** (default `book`). F
 
 | Environment variable | |
 | --- | --- |
-| `KOSYNC_URL` | Sync server, e.g. `http://kosync:3000` (must offer `GET /syncs/documents`, as koreader-sync does) |
+| `KOSYNC_URL` | Sync server, e.g. `http://kosync:3000` (koreader-sync with `GET /syncs/documents`, or CrossPoint Sync with `GET /api/v1/progress`; detected automatically) |
 | `KOSYNC_USER` | User name |
 | `KOSYNC_PASSWORD` | Password (secret; sent as an MD5 key like KOReader does) |
 | `KOSYNC_SYNC_MINUTES` | Interval, default 15; `0` = only via the button |
