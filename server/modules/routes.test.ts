@@ -129,6 +129,8 @@ describe('leesdossier: KOReader-sync', () => {
     return fetchMock;
   }
 
+  const stubKosyncMissing = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('404 Not Found', { status: 404 })));
+
   it('meldt niet-geconfigureerd zonder KOSYNC_* en raakt kosync dan niet', async () => {
     const { call } = setup();
     await call('PUT', '/leesdossier', { enabled: true });
@@ -150,6 +152,30 @@ describe('leesdossier: KOReader-sync', () => {
       metadata: expect.objectContaining({ status: 'lezend', progress: 54, kosync_document: 'd6abb38b', kosync_at: 1793231549 })
     }));
     expect((await (await call('GET', '/leesdossier/kosync')).json()).last.updated).toEqual(['Zuid']);
+  });
+
+  it('leest bij CrossPoint Sync (404 op /syncs/documents) alle pagina\'s van /api/v1/progress', async () => {
+    const { pg, call } = setup(env);
+    await call('PUT', '/leesdossier', { enabled: true });
+    const item = ({ authors, ...d }: typeof doc | typeof unknown) => ({ ...d, author: authors });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url.replace('https://kosync.example', ''));
+      if (url.endsWith('/syncs/documents')) return new Response('404 Not Found', { status: 404 });
+      return Response.json(url.includes('cursor=') ? { items: [item(unknown)], next: null } : { items: [item(doc)], next: '1:a/b' });
+    }));
+    const { last } = await (await call('POST', '/leesdossier/kosync/sync')).json();
+    expect(urls).toEqual(['/syncs/documents', '/api/v1/progress?limit=500', '/api/v1/progress?limit=500&cursor=1%3Aa%2Fb']);
+    expect(last).toMatchObject({ ok: true, documents: 2, updated: ['Zuid'], unmatched: [{ document: 'ffff0000', authors: 'A; B' }] });
+    expect(pg.updateEntity).toHaveBeenCalledTimes(1);
+  });
+
+  it('meldt een fout als beide adressen ontbreken', async () => {
+    const { call } = setup(env);
+    await call('PUT', '/leesdossier', { enabled: true });
+    stubKosyncMissing();
+    const { last } = await (await call('POST', '/leesdossier/kosync/sync')).json();
+    expect(last).toMatchObject({ ok: false, error: expect.stringContaining('404') });
   });
 
   it('voegt een onbekend document toe als gekoppeld boek', async () => {
