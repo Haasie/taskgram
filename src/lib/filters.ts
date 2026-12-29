@@ -107,44 +107,6 @@ export function sortTasks(tasks: Task[], sort: SortKey): Task[] {
   }
 }
 
-// ---------- Opgeslagen filters (per apparaat) ----------
-
-export type SavedFilter = { id: string; name: string; query: string };
-const STORAGE_KEY = 'taskgram-saved-filters';
-const listeners = new Set<() => void>();
-let cache: SavedFilter[] | null = null;
-
-export function loadSavedFilters(): SavedFilter[] {
-  if (cache) return cache;
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]');
-    cache = Array.isArray(raw)
-      ? raw.filter((f): f is SavedFilter => typeof f?.id === 'string' && typeof f?.name === 'string' && typeof f?.query === 'string')
-      : [];
-  } catch {
-    cache = [];
-  }
-  return cache;
-}
-
-function store(next: SavedFilter[]) {
-  cache = next;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {}
-  for (const fn of listeners) fn();
-}
-
-export const saveFilter = (name: string, query: string): SavedFilter => {
-  const filter = { id: crypto.randomUUID().slice(0, 8), name, query };
-  store([...loadSavedFilters(), filter]);
-  return filter;
-};
-export const updateSavedFilter = (id: string, query: string) =>
-  store(loadSavedFilters().map((f) => (f.id === id ? { ...f, query } : f)));
-export const deleteSavedFilter = (id: string) => store(loadSavedFilters().filter((f) => f.id !== id));
-export const subscribeSavedFilters = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
-
 // ---------- Kanban-bord ----------
 
 export type BoardColumn = 'inbox' | 'todo' | 'waiting' | 'someday' | 'done';

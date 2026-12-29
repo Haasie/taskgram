@@ -25,6 +25,8 @@ import { AREAS, buildSections, orderBetween, type ListKind, type Section, type V
 import { completeTask, createProject, onTaskIdRewritten, reopenTask, updateProject, updateTask, useProjects, useTasks, deleteTask } from './lib/queries';
 import { Board } from './components/Board';
 import { FilterBar } from './components/FilterBar';
+import { savedFilters } from './lib/savedFilters';
+import { takeShare } from './lib/share';
 import { splitContent } from './lib/task';
 import { showToast } from './lib/toast';
 import { useSyncStatus } from './lib/sync';
@@ -44,6 +46,7 @@ import { TaskRow } from './components/TaskRow';
 import { Toasts } from './components/Toasts';
 import { UpdateBar } from './components/UpdateBar';
 import { TabBar, isTabRoute } from './components/TabBar';
+import { DoneTaskDialog } from './components/DoneTaskDialog';
 import { TaskEditor } from './components/TaskEditor';
 import { FocusTimer } from './components/FocusTimer';
 import { getFocus, startFocus } from './lib/focus';
@@ -55,6 +58,9 @@ import { useStartupModule } from './lib/modules';
 import { t, useLang } from './i18n/index.js';
 
 const LIST_KEYS: ListKind[] = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'waiting', 'logbook'];
+
+// Vóór de eerste weergave, zodat de route meteen klopt.
+const shared = takeShare();
 
 function useToday() {
   const [today, setToday] = useState(todayISO);
@@ -107,7 +113,10 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(null);
-  const [entry, setEntry] = useState<{ open: boolean; defaults: QuickEntryDefaults }>({ open: false, defaults: {} });
+  const [entry, setEntry] = useState<{ open: boolean; defaults: QuickEntryDefaults }>(
+    shared ? { open: true, defaults: { when: { kind: 'inbox' }, ...shared } } : { open: false, defaults: {} }
+  );
+  const [doneTask, setDoneTask] = useState<Task | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragging, setDragging] = useState<Task | null>(null);
@@ -128,6 +137,17 @@ export function App() {
     if (!isDesktop && !window.location.hash.replace(/^#/, '')) navigate({ kind: 'today' }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Filters zijn op elk apparaat gelijk: ophalen na inloggen, bij terugkeren naar de app en bij weer online.
+  const signedIn = me.data !== undefined;
+  useEffect(() => {
+    if (!signedIn) return;
+    const sync = () => void savedFilters.sync();
+    sync();
+    window.addEventListener('focus', sync);
+    window.addEventListener('online', sync);
+    return () => (window.removeEventListener('focus', sync), window.removeEventListener('online', sync));
+  }, [signedIn]);
 
   const openModule = useCallback((id: string) => navigate({ kind: 'module', id }), [navigate]);
   useStartupModule(route.kind, openModule);
@@ -635,7 +655,8 @@ export function App() {
       )}
 
       <QuickEntry open={entry.open} defaults={entry.defaults} onClose={() => setEntry((s) => ({ ...s, open: false }))} />
-      <QuickFind open={findOpen} onClose={() => setFindOpen(false)} tasks={tasks} projects={projects} onNavigate={navigate} onOpenTask={openTask} />
+      <QuickFind open={findOpen} onClose={() => setFindOpen(false)} tasks={tasks} projects={projects} onNavigate={navigate} onOpenTask={openTask} onOpenDone={setDoneTask} />
+      <DoneTaskDialog task={doneTask} onClose={() => setDoneTask(null)} />
       <WhenPicker state={picker} onClose={() => setPicker(null)} onWhen={applyWhen} onDeadline={(task, date) => void updateTask(task, { metadata: { due_date: date } })} />
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConflictDialog open={conflictDialogOpen} onClose={() => setConflictDialogOpen(false)} />

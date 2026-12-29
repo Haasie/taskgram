@@ -1,4 +1,4 @@
-import type { LinkedEntity, Project, SearchHit, Task, TaskMetadata, TaskStatus, Visibility } from '../../shared/types.js';
+import type { LinkedEntity, Project, SearchHit, Task, TaskMetadata, TaskStatus, Visibility, SavedFilter } from '../../shared/types.js';
 import type { RadarPatch } from '../../shared/radar.js';
 import type { ModuleSettings, ModuleStates } from '../../modules/types.js';
 
@@ -63,6 +63,10 @@ export const api = {
   tasks: () => request<{ items: Task[] }>('GET', '/tasks').then((r) => r.items),
   getTask: (id: string) => request<{ task: Task }>('GET', `/tasks/${id}`).then((r) => r.task),
   logbook: (offset: number) => request<{ items: Task[]; total: number }>('GET', `/logbook?offset=${offset}`),
+  searchLogbook: (query: string) => request<{ items: Task[] }>('POST', '/logbook/search', { query }).then((r) => r.items),
+  filters: () => request<{ items: SavedFilter[] }>('GET', '/filters').then((r) => r.items),
+  putFilter: ({ id, name, query }: SavedFilter) => request<unknown>('PUT', `/filters/${id}`, { name, query }),
+  deleteFilter: (id: string) => request<unknown>('DELETE', `/filters/${id}`),
   createTask: (body: CreateTaskInput) =>
     request<{ task: Task }>('POST', '/tasks', body).then((r) => r.task),
   updateTask: (id: string, version: number, patch: TaskPatch) =>

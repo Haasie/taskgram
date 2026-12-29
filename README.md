@@ -46,6 +46,9 @@ Taskgram only reads and writes tasks through the Postgram API.
   reminders (Web Push; on iOS after adding the app to the home screen).
 - **Login your way** — built-in password login, a trusted reverse proxy (Authelia, Authentik,
   oauth2-proxy, Cosmos Cloud, …) or OpenID Connect.
+- **Share to Taskgram** — on Android the installed app appears in the share menu and opens Quick Entry with the shared
+  text or link. iOS has no share target for web apps: make a Shortcut that opens `https://<your-host>/?text=<shared text>`.
+- **Search completed tasks** — Quick Find also looks through the logbook on the server, and can reopen what it finds.
 - **Dutch and English** interface.
 
 ## How it works
@@ -85,7 +88,7 @@ allows task operations (plus read-only knowledge search for linking).
 | Pinned | `metadata.favorite` |
 | Task relations | Postgram edges between tasks (`blocked_by`, `part_of`, `depends_on`, `duplicates`, `related_to`) |
 | Board column | derived from `status` (inbox, next/active/scheduled, waiting, someday, done) |
-| Saved filters | stored per device in the browser (`localStorage`) |
+| Saved filters | `filters.json` in `DATA_DIR` on the Taskgram server, cached in the browser for offline use |
 | Module on/off | `modules.json` in `DATA_DIR` on the Taskgram server |
 | Leesdossier book | a `document` tagged `book`; fields in `metadata` (`title`, `author`, `status` = `te-lezen`/`lezend`/`uit`/`gestaakt`, `cat`, `rating` 0–5, `progress` 0–100, `order` (0 = not queued), `note`, `src`, `verify`, `started`, `done_at`, `updated`, `vault_path`); `content` is "title — author" plus the note |
 | Referentie item | a `document` tagged `vastpinnen` (configurable); title from `metadata.title` or the first line of `content`, order from `metadata.order`; read-only |

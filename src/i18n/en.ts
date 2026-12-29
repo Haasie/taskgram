@@ -197,6 +197,9 @@ export const en: Record<keyof typeof nl, string> = {
   'quickFind.list': 'List',
   'quickFind.project': 'Project',
   'quickFind.task': 'Task',
+  'quickFind.done': 'Completed',
+  'quickFind.doneOn': 'Completed on {date}',
+  'quickFind.reopen': 'Reopen',
 
   // Logbook
   'logbook.title': 'Logbook',

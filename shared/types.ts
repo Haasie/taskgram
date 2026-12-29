@@ -120,3 +120,6 @@ export const TASK_RELATIONS = ['related_to', 'blocked_by', 'part_of', 'depends_o
 export type TaskRelation = (typeof TASK_RELATIONS)[number];
 
 export type SearchHit = { id: string; type: string; content: string; score: number };
+
+/** Opgeslagen filter; `query` is de filterquery uit de URL. */
+export type SavedFilter = { id: string; name: string; query: string };

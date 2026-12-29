@@ -195,6 +195,9 @@ export const nl = {
   'quickFind.list': 'Lijst',
   'quickFind.project': 'Project',
   'quickFind.task': 'Taak',
+  'quickFind.done': 'Afgerond',
+  'quickFind.doneOn': 'Afgerond op {date}',
+  'quickFind.reopen': 'Heropenen',
 
   // Logbook
   'logbook.title': 'Logboek',

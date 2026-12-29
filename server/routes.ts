@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { addDays, todayInZone } from '../shared/dates.js';
 import { nextTaskDates } from '../shared/recurrence.js';
-import { startDate } from '../shared/taskFields.js';
+import { completedAt, startDate } from '../shared/taskFields.js';
 import type { LinkedEntity, Task } from '../shared/types.js';
 import type { AuthEnv } from './auth.js';
 import { toProject, toTask, truncate } from './mappers.js';
@@ -152,6 +152,9 @@ const projectUpdate = z
   })
   .strict();
 
+/** Zoeken zonder onderscheid in hoofdletters en accenten. */
+const normalizeText = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 function notFound(what: string): never {
   throw new UpstreamError(404, 'NOT_FOUND', `${what} not found`);
 }
@@ -215,6 +218,17 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
     const offset = z.coerce.number().int().min(0).max(100_000).parse(c.req.query('offset') ?? 0);
     const page = await pg.listTasksPage('done', 100, offset);
     return c.json({ items: page.items.map(toTask), total: page.total });
+  });
+
+  // POST: zoektermen horen niet in toegangslogs.
+  api.post('/logbook/search', async (c) => {
+    const words = normalizeText(searchBody.parse(await c.req.json()).query).split(/\s+/);
+    const hits = (await pg.listTasks('done')).filter((raw) => {
+      const text = normalizeText(`${raw.content ?? ''} ${(raw.tags ?? []).join(' ')}`);
+      return words.every((w) => text.includes(w));
+    });
+    const items = hits.map(toTask).sort((a, b) => completedAt(b).localeCompare(completedAt(a)));
+    return c.json({ items: items.slice(0, 20) });
   });
 
   api.post('/tasks', async (c) => {

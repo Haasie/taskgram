@@ -15,7 +15,7 @@ import { TagEditor } from './TagEditor';
 import { projectTitle, useUi } from './UiContext';
 import { t, useLang } from '../i18n/index.js';
 
-export type QuickEntryDefaults = { when?: WhenChoice; projectId?: string; visibility?: Visibility };
+export type QuickEntryDefaults = { when?: WhenChoice; projectId?: string; visibility?: Visibility; title?: string; notes?: string };
 
 export function QuickEntry({ open, defaults, onClose }: { open: boolean; defaults: QuickEntryDefaults; onClose: () => void }) {
   const lang = useLang();
@@ -42,17 +42,19 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
 
   useEffect(() => {
     if (!open) return;
-    setTitle('');
-    setNotes('');
+    setTitle(defaults.title ?? '');
+    setNotes(defaults.notes ?? '');
     setTags([]);
     setDue(null);
     setPriority(0);
     setCalendar(null);
-    setMore(false);
+    setMore(!!defaults.notes);
     setWhen(defaults.when ?? { kind: 'inbox' });
     setProjectId(defaults.projectId ?? '');
     setVisibility(defaults.projectId ? ui.projectsById.get(defaults.projectId)?.visibility ?? 'personal' : defaults.visibility ?? 'personal');
-  }, [open, defaults, ui.projectsById]);
+    // Alleen bij openen: verversende projecten mogen wat je al typte niet wissen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaults]);
 
   const magic = useMemo(
     () => parseQuickAdd(title, { today: ui.today, projects: ui.projects.map((p) => ({ id: p.id, title: projectTitle(p) })) }),
