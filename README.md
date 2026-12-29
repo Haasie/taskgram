@@ -80,7 +80,7 @@ allows task operations (plus read-only knowledge search for linking).
 | Logbook | `status: done` (`metadata.completed_at`) |
 | Deadline | `metadata.due_date` |
 | Checklist | `metadata.checklist` |
-| Repeat | `metadata.recurrence`; chain via `recurrence_parent_id` / `recurrence_next_id` |
+| Repeat | `metadata.recurrence`; chain via `recurrence_parent_id` / `recurrence_next_id`. Completed outside Taskgram (agent, CLI)? The server adds the next one within ~7 minutes |
 | Reminder | `metadata.reminder_time` (HH:MM, on the start date or deadline) |
 | Project | a Postgram `project` entity; the task gets `metadata.project_id` and a `part_of` edge |
 | Area | `visibility` (`work`, `personal`, `shared`) |

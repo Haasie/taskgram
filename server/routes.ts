@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { addDays, todayInZone } from '../shared/dates.js';
-import { nextTaskDates } from '../shared/recurrence.js';
 import { completedAt, startDate } from '../shared/taskFields.js';
 import type { AgendaItem, LinkedEntity, Task } from '../shared/types.js';
 import { copySource, copyTasks, MAX_COPY_TASKS } from '../shared/projectCopy.js';
@@ -9,6 +8,7 @@ import type { AuthEnv } from './auth.js';
 import { agendaItems, dayWindow, type CalendarSource } from './calendar.js';
 import { toProject, toTask, truncate } from './mappers.js';
 import { UpstreamError, type PostgramClient, type RawEntity } from './postgram.js';
+import { createSuccessor, recurrenceSchema } from './recurrence.js';
 
 const OPEN_STATUSES = ['inbox', 'next', 'active', 'waiting', 'scheduled', 'someday'] as const;
 const PROJECT_RELATION = 'part_of';
@@ -18,37 +18,6 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const status = z.enum(['inbox', 'next', 'active', 'waiting', 'scheduled', 'someday', 'done', 'archived']);
 const visibility = z.enum(['personal', 'work', 'shared']);
 const tags = z.array(z.string().trim().min(1).max(64)).max(30);
-
-const until = date.nullable().optional();
-const recurrenceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('daily'), interval: z.number().int().min(1).max(365), until }).strict(),
-  z
-    .object({
-      type: z.literal('weekly'),
-      interval: z.number().int().min(1).max(52),
-      weekdays: z
-        .array(z.number().int().min(0).max(6))
-        .min(1)
-        .max(7)
-        .transform((w) => [...new Set(w)].sort((a, b) => a - b)),
-      until
-    })
-    .strict(),
-  z.object({ type: z.literal('monthly'), interval: z.number().int().min(1).max(12), day: z.number().int().min(1).max(31), until }).strict(),
-  z
-    .object({
-      type: z.literal('monthly_weekday'),
-      interval: z.number().int().min(1).max(12),
-      nth: z.union([z.literal(-1), z.number().int().min(1).max(4)]),
-      weekday: z.number().int().min(0).max(6),
-      until
-    })
-    .strict(),
-  z
-    .object({ type: z.literal('yearly'), interval: z.number().int().min(1).max(10), month: z.number().int().min(1).max(12), day: z.number().int().min(1).max(31), until })
-    .strict(),
-  z.object({ type: z.literal('after_completion'), every: z.number().int().min(1).max(365), unit: z.enum(['day', 'week']), until }).strict()
-]);
 
 const delegationSchema = z
   .object({
@@ -290,61 +259,16 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
 
     const done = await pg.completeTask(id, body.version);
 
-    const ruleParsed = recurrenceSchema.safeParse(cur.metadata?.recurrence);
-    if (ruleParsed.success && ruleParsed.data !== null) {
-      try {
-        const serverToday = todayInZone(now(), timeZone);
-        const minDate = addDays(serverToday, -30);
-        const completedOn =
-          body.completed_on && body.completed_on >= minDate && body.completed_on <= serverToday
-            ? body.completed_on
-            : serverToday;
-
-        const curTask = toTask(cur);
-        const nextDates = nextTaskDates(curTask, completedOn);
-        // Einddatum bereikt: dit was de laatste keer.
-        if (!nextDates) return c.json({ task: toTask(done), next: null });
-        const successorStatus = nextDates.start_date && nextDates.start_date > completedOn ? 'scheduled' : 'next';
-
-        const successorMetadata: Record<string, unknown> = {
-          start_date: nextDates.start_date,
-          due_date: nextDates.due_date,
-          recurrence_parent_id: cur.id,
-          recurrence: ruleParsed.data,
-          reminder_time: (cur.metadata?.reminder_time as string | null | undefined) ?? null,
-          context: (cur.metadata?.context as string | null | undefined) ?? null,
-          evening: (cur.metadata?.evening as boolean | null | undefined) ?? null,
-          priority: (cur.metadata?.priority as number | null | undefined) ?? null,
-          favorite: (cur.metadata?.favorite as boolean | null | undefined) ?? null,
-          project_id: (cur.metadata?.project_id as string | null | undefined) ?? null,
-          checklist: Array.isArray(cur.metadata?.checklist)
-            ? cur.metadata.checklist.map((item: any) => ({ ...item, done: false }))
-            : null
-        };
-
-        const successor = await pg.createTask({
-          content: cur.content ?? '',
-          status: successorStatus,
-          tags: cur.tags ?? [],
-          visibility: cur.visibility ?? 'personal',
-          metadata: successorMetadata
-        });
-
-        const projectId = (cur.metadata?.project_id as string | undefined) ?? null;
-        if (projectId) {
-          await setProjectEdge(successor.id, projectId, null);
-        }
-
-        const patchedDone = await pg.updateTask(cur.id, {
-          version: done.version,
-          metadata: { recurrence_next_id: successor.id }
-        });
-
-        return c.json({ task: toTask(patchedDone), next: toTask(successor) });
-      } catch (err) {
-        console.error('[recurrence] Failed to create successor:', err);
-        return c.json({ task: toTask(done), next: null, warning: 'Next recurrence could not be created' });
-      }
+    try {
+      const serverToday = todayInZone(now(), timeZone);
+      const minDate = addDays(serverToday, -30);
+      const completedOn =
+        body.completed_on && body.completed_on >= minDate && body.completed_on <= serverToday ? body.completed_on : serverToday;
+      const successor = await createSuccessor(pg, cur, done.version, completedOn);
+      if (successor) return c.json({ task: toTask(successor.done), next: toTask(successor.next) });
+    } catch (err) {
+      console.error('[recurrence] Failed to create successor:', err);
+      return c.json({ task: toTask(done), next: null, warning: 'Next recurrence could not be created' });
     }
 
     return c.json({ task: toTask(done), next: null });
