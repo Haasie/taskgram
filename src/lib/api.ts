@@ -4,7 +4,7 @@ import type { ModuleSettings, ModuleStates } from '../../modules/types.js';
 
 export type ModulesInfo = { modules: ModuleStates; settings: Record<string, ModuleSettings> };
 
-export type ProjectPatch = { content?: string; status?: 'active' | 'done' | 'archived'; metadata?: RadarPatch };
+export type ProjectPatch = { content?: string; status?: 'active' | 'done' | 'archived'; metadata?: RadarPatch & { reviewed_at?: string | null } };
 
 export type AuthInfo = { mode: 'password' | 'proxy' | 'oidc' | 'dev'; user: string | null; loginUrl: string | null };
 

@@ -449,3 +449,31 @@ describe('delegation validation', () => {
     }
   });
 });
+
+describe('waiting_since', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const h = { ...authed, 'x-requested-with': 'taskgram', 'content-type': 'application/json' };
+  async function patch(current: { status: string; metadata?: Record<string, unknown> }, body: Record<string, unknown>) {
+    const entity = { id: ID, type: 'task', content: 'x', visibility: 'work', version: 1, tags: [], metadata: {}, created_at: '', updated_at: '2026-11-03T23:30:00Z', ...current };
+    const updateTask = vi.fn(async (_id: string, _body: { metadata?: Record<string, unknown> }) => entity);
+    const local = createApp(config, { getEntity: vi.fn(async () => entity), updateTask } as unknown as PostgramClient);
+    const res = await local.request(`/api/tasks/${ID}`, { method: 'PATCH', headers: h, body: JSON.stringify({ version: 1, ...body }) });
+    expect(res.status).toBe(200);
+    return updateTask.mock.calls[0]![1].metadata;
+  }
+
+  it('begint te tellen bij Wachten en stopt bij een andere status', async () => {
+    expect((await patch({ status: 'next' }, { status: 'waiting' }))?.waiting_since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await patch({ status: 'waiting', metadata: { waiting_since: '2026-11-01' } }, { status: 'next' })).toEqual({ waiting_since: null });
+  });
+
+  it('behoudt de datum bij bewerken en vult een ontbrekende aan met de laatste wijziging (lokale dag)', async () => {
+    expect(await patch({ status: 'waiting', metadata: { waiting_since: '2026-11-01' } }, { content: 'y' })).toBeUndefined();
+    expect(await patch({ status: 'waiting' }, { content: 'y' })).toEqual({ waiting_since: '2026-11-04' });
+  });
+
+  it('laat een meegegeven datum staan (ongedaan maken)', async () => {
+    const metadata = { waiting_since: '2026-10-01' };
+    expect(await patch({ status: 'next' }, { status: 'waiting', metadata })).toEqual(metadata);
+  });
+});

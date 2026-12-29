@@ -8,6 +8,7 @@ item, optionally its own server API, that you switch on or off under **Settings 
 | Dagplanning (day planning) | `#/dagplanning` | off | [dagplanning.md](dagplanning.md) |
 | Leesdossier (reading file) | `#/lezen` | off | [leesdossier.md](leesdossier.md) |
 | Referentie (pinned reference) | `#/referentie` | off | [referentie.md](referentie.md) |
+| Weekreview (weekly review) | `#/weekreview` | off | [weekreview.md](weekreview.md) |
 | Werkradar / Privéradar | `#/radar/work`, `#/radar/personal` | on | [radar.md](radar.md) |
 | Cockpit | `#/cockpit` | off | [cockpit.md](cockpit.md) |
 

@@ -76,6 +76,7 @@ allows task operations (plus read-only knowledge search for linking).
 | Reminder | `metadata.reminder_time` (HH:MM, on the start date or deadline) |
 | Project | a Postgram `project` entity; the task gets `metadata.project_id` and a `part_of` edge |
 | Area | `visibility` (`work`, `personal`, `shared`) |
+| Waiting since / last reviewed | `metadata.waiting_since`, `metadata.reviewed_at` (`YYYY-MM-DD`) |
 | Radar card | a `project` tagged `werkradar` / `priveradar`; fields in `metadata` (`code`, `naam`, `fase`, `rag`, `volgende_stap`, `extern`, `deadline`, `risico`, `sort`) |
 | Notes | everything after the first line of `content` |
 | Priority | `metadata.priority` (1 low … 5 do now) |
@@ -132,6 +133,7 @@ server; secrets only come from environment variables.
 | Module | What it does | Docs |
 | --- | --- | --- |
 | **Dagplanning** | Morning and evening ritual with a capacity check per area that learns from what you actually finish; AI or rule-based estimates, agent tasks count only your attention | [docs/modules/dagplanning.md](docs/modules/dagplanning.md) |
+| **Weekreview** | Weekly check of stalled projects, long-waiting tasks and an old inbox, with one decision per item | [docs/modules/weekreview.md](docs/modules/weekreview.md) |
 | **Leesdossier** | Reading list in Postgram with queue, backlog, quarterly goal, Markdown export and optional KOReader sync | [docs/modules/leesdossier.md](docs/modules/leesdossier.md) |
 | **Werkradar / Privéradar** | Project board per area from tagged Postgram projects | [docs/modules/radar.md](docs/modules/radar.md) |
 | **Cockpit** | Features per stage with their workspaces, unpushed/dirty/missing risks and resumable agent sessions (needs Postgram workspace tracking) | [docs/modules/cockpit.md](docs/modules/cockpit.md) |

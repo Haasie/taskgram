@@ -191,7 +191,7 @@ export function App() {
 
   const openTask = useCallback(
     (task: Task) => {
-      const home: ListKind = task.status === 'someday' ? 'someday' : task.status === 'inbox' ? 'inbox' : 'anytime';
+      const home: ListKind = task.status === 'someday' ? 'someday' : task.status === 'inbox' || task.status === 'waiting' ? task.status : 'anytime';
       const pid = projectId(task);
       navigate(pid && projectsById.has(pid) ? { kind: 'project', id: pid } : { kind: home });
       setTimeout(() => {

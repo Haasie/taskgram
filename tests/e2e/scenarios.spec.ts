@@ -990,3 +990,66 @@ test('E34: Referentie toont vastgepinde documenten, zoekt en rendert Markdown @m
     await toggle(false);
   }
 });
+
+test('E35: Weekreview toont wat stilligt en verwerkt keuzes, met ongedaan maken @mobile', async ({ page, context }, info) => {
+  const toggle = async (enabled: boolean) => {
+    const res = await page.request.put('/api/modules/weekreview', { data: { enabled }, headers: { 'x-requested-with': 'taskgram' } });
+    expect(res.ok()).toBe(true);
+  };
+  const seed = async (body: Record<string, unknown>) => {
+    const res = await fetch('http://localhost:4010/api/entities', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
+      body: JSON.stringify({ tags: [], metadata: {}, ...body })
+    });
+    if (!res.ok) throw new Error(`seed failed: ${res.status}`);
+  };
+  const find = async (content: string) => (await state()).entities.find((e) => e.content === content);
+  await seed({ type: 'project', content: 'Project Stil', status: 'active', visibility: 'work' });
+  await seed({ type: 'task', content: 'Offerte leverancier', status: 'waiting', visibility: 'work', metadata: { waiting_since: '2026-01-05' } });
+
+  await toggle(true);
+  try {
+    await page.goto('/#/weekreview');
+    await expect(page.getByRole('heading', { name: 'Weekreview' })).toBeVisible();
+    const waiting = page.getByRole('region', { name: 'Wacht al lang' });
+    const projects = page.getByRole('region', { name: 'Projecten' });
+    await expect(waiting.getByText('Offerte leverancier')).toBeVisible();
+    // Net gewijzigd, dus nog niet lang wachtend.
+    await expect(waiting.getByText('Wachtende taak')).toHaveCount(0);
+    await expect(projects.getByText('Project Alfa')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/weekreview-${info.project.name}.png`, fullPage: true });
+
+    // Verplaatsen en ongedaan maken: de wachttijd blijft staan.
+    await waiting.getByRole('button', { name: 'Ooit' }).click();
+    await expect(waiting.getByText('Offerte leverancier')).toHaveCount(0);
+    await expect.poll(async () => (await find('Offerte leverancier'))?.status).toBe('someday');
+    await page.getByRole('button', { name: 'Ongedaan maken' }).click();
+    await expect.poll(async () => (await find('Offerte leverancier'))?.metadata?.waiting_since).toBe('2026-01-05');
+    expect((await find('Offerte leverancier'))?.status).toBe('waiting');
+
+    // Offline herladen: de takenlijst komt uit de cache, zonder de afgeronde taken van de server.
+    await waitForSw(page);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(waiting.getByText('Offerte leverancier')).toBeVisible();
+    await expect(page.getByText('Afgeronde taken niet beschikbaar')).toBeVisible();
+    await context.setOffline(false);
+    await page.reload();
+    await expect(page.getByText('Afgerond in 7 dagen')).toBeVisible();
+
+    await waiting.getByRole('button', { name: 'Nog wachten' }).click();
+    await expect(waiting.getByText('Offerte leverancier')).toHaveCount(0);
+
+    // Een volgende actie lost het project op.
+    const field = projects.getByRole('textbox', { name: 'Volgende actie voor Project Stil' });
+    await field.fill('Eerste stap');
+    await field.press('Enter');
+    await expect(projects.getByText('Project Stil')).toHaveCount(0);
+    const project = await find('Project Stil');
+    await expect.poll(async () => (await find('Eerste stap'))?.metadata?.project_id).toBe(project!.id);
+  } finally {
+    await toggle(false);
+  }
+});

@@ -1,0 +1,8 @@
+/* Eén kolom per punt: titel, reden, dan de keuzes. Zo passen de knoppen ook op de telefoon. */
+.wr .wr-item { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.wr .wr-item .ld-btn { min-height: 44px; }
+.wr .wr-next { display: flex; gap: 8px; }
+.wr .wr-next input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; border: 1px solid var(--rule-strong); border-radius: 12px; background: var(--paper);
+}
+.wr .ld-title { align-self: flex-start; }
