@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
+import { repairRecurrences } from './recurrence.js';
 import { UpstreamError, type PostgramClient, type RawEdge, type RawEntity } from './postgram.js';
 
 const SECRET = 'x'.repeat(40);
@@ -105,7 +106,7 @@ class FakePostgramClient {
     this.edges = this.edges.filter((e) => e.id !== id);
   }
 
-  async listTasks() { return []; }
+  async listTasks(status?: string) { return [...this.tasks.values()].filter((t) => t.status === status).map((t) => JSON.parse(JSON.stringify(t)) as RawEntity); }
   async listTasksPage() { return { items: [], total: 0 }; }
   async listProjects() { return []; }
   async createEntity() { throw new Error('not implemented'); }
@@ -450,5 +451,50 @@ describe('server recurrence and lifecycle (T2)', () => {
       });
       expect(res.status).toBe(400);
     }
+  });
+});
+
+describe('repairRecurrences (afgerond buiten Taskgram om)', () => {
+  const now = new Date('2026-09-30T12:00:00Z');
+  const run = (pg: FakePostgramClient) => repairRecurrences(pg as unknown as PostgramClient, 'Europe/Amsterdam', now);
+  const add = (pg: FakePostgramClient, over: Partial<RawEntity> = {}, meta: Record<string, unknown> = {}) => {
+    const id = randomUUID();
+    pg.tasks.set(id, {
+      id, type: 'task', content: 'Tijdschrijven', visibility: 'work', status: 'done', version: 3, tags: ['vast'],
+      metadata: { due_date: '2026-09-28', completed_at: '2026-09-29T08:00:00Z', recurrence: { type: 'weekly', interval: 1, weekdays: [1] }, ...meta },
+      created_at: '2026-09-01T08:00:00Z', updated_at: '2026-09-29T08:00:00Z', ...over
+    });
+    return id;
+  };
+
+  it('maakt de volgende keer één keer aan, met verwijzing en zichtbaarheid', async () => {
+    const pg = new FakePostgramClient();
+    const id = add(pg);
+    expect(await run(pg)).toBe(1);
+    expect(await run(pg)).toBe(0);
+    const next = [...pg.tasks.values()].find((t) => t.id !== id)!;
+    expect(next).toMatchObject({ status: 'next', visibility: 'work', tags: ['vast'], metadata: { due_date: '2026-10-05', recurrence_parent_id: id } });
+    expect(pg.tasks.get(id)!.metadata!.recurrence_next_id).toBe(next.id);
+    expect(pg.tasks.size).toBe(2);
+  });
+
+  it('herstelt alleen de verwijzing als de opvolger er al is', async () => {
+    const pg = new FakePostgramClient();
+    const id = add(pg);
+    const next = add(pg, { status: 'next' }, { recurrence_parent_id: id });
+    expect(await run(pg)).toBe(0);
+    expect(pg.tasks.get(id)!.metadata!.recurrence_next_id).toBe(next);
+    expect(pg.tasks.size).toBe(2);
+  });
+
+  it('laat oud, net afgerond, ongeldig, verlopen en gearchiveerd met rust', async () => {
+    const pg = new FakePostgramClient();
+    add(pg, {}, { completed_at: '2026-09-10T08:00:00Z' });
+    add(pg, { updated_at: '2026-09-30T11:59:30Z' });
+    add(pg, {}, { recurrence: 'weekly' });
+    add(pg, {}, { recurrence: { type: 'weekly', interval: 1, weekdays: [1], until: '2026-10-01' } });
+    add(pg, { status: 'archived' });
+    expect(await run(pg)).toBe(0);
+    expect(pg.tasks.size).toBe(5);
   });
 });
