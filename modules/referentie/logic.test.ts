@@ -17,6 +17,12 @@ describe('docFromEntity', () => {
   it('anders de eerste regel zonder #, die dan uit de body valt', () => {
     expect(docFromEntity(ent('\n## Docker ##\r\n\r\nps -a', null, ['vastpinnen', 'ops']), 'vastpinnen')).toMatchObject({ title: 'Docker', body: 'ps -a', tags: ['ops'] });
   });
+  it('kop gelijk aan metadata.title komt niet dubbel in de body; een andere kop blijft', () => {
+    const meta = { title: 'Spiekbriefje prompts 2027' };
+    expect(docFromEntity(ent('# Spiekbriefje Prompts 2027\n\n## Sjabloon', meta), 'vastpinnen').body).toBe('## Sjabloon');
+    expect(docFromEntity(ent('# Iets anders\n\ntekst', meta), 'vastpinnen').body).toBe('# Iets anders\n\ntekst');
+    expect(docFromEntity(ent('Spiekbriefje prompts 2027 is gewone tekst', meta), 'vastpinnen').body).toBe('Spiekbriefje prompts 2027 is gewone tekst');
+  });
   it('leeg document krijgt een nette titel', () => {
     expect(docFromEntity(ent(null), 'vastpinnen')).toMatchObject({ title: 'Zonder titel', body: '', order: null });
   });
@@ -76,7 +82,7 @@ describe('Markdown', () => {
     ].join('\n');
     const blocks = parseMarkdown(md);
     expect(blocks.map((b) => b.t)).toEqual(['h', 'p', 'list', 'list', 'code', 'quote', 'table', 'hr', 'p']);
-    expect(blocks[1]).toEqual({ t: 'p', c: [{ t: 'text', v: 'tekst loopt door' }] });
+    expect(blocks[1]).toEqual({ t: 'p', c: [{ t: 'text', v: 'tekst\nloopt door' }] });
     expect(blocks[2]).toMatchObject({ ordered: false, items: [{ checked: null }, { checked: true, c: [{ t: 'text', v: 'klaar' }] }] });
     expect(blocks[3]).toMatchObject({ ordered: true });
     expect(blocks[4]).toEqual({ t: 'code', lang: 'sh', v: 'ls | wc -l' });
