@@ -123,3 +123,6 @@ export type SearchHit = { id: string; type: string; content: string; score: numb
 
 /** Opgeslagen filter; `query` is de filterquery uit de URL. */
 export type SavedFilter = { id: string; name: string; query: string };
+
+/** Afspraak uit de privé-agenda, op één dag; tijden als HH:MM. */
+export type AgendaItem = { title: string; calendar: string; allDay: boolean; start: string | null; end: string | null };

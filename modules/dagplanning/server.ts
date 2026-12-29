@@ -4,11 +4,11 @@ import type { AuthEnv } from '../../server/auth.js';
 import { toTask } from '../../server/mappers.js';
 import type { ModuleContext } from '../../server/modules/routes.js';
 import type { RawEntity } from '../../server/postgram.js';
-import { addDays, timeInZone, todayInZone } from '../../shared/dates.js';
-import { dayWindow } from '../../server/calendar.js';
+import { addDays, todayInZone } from '../../shared/dates.js';
+import { agendaItems, dayWindow, touchesDay } from '../../server/calendar.js';
 import { completionDayInZone, type DigestMessage } from '../../shared/digest.js';
 import { deadline, isOpen, priority } from '../../shared/taskFields.js';
-import type { Task } from '../../shared/types.js';
+import type { AgendaItem, Task } from '../../shared/types.js';
 import { createEstimator, MAX_BATCH, modelOf, type Estimator } from './estimator.js';
 import {
   adjustEstimate,
@@ -153,7 +153,6 @@ function closePlan(p: DayPlan, done: Task[], timeZone: string): DayPlan {
   return { ...p, closed: true, done: p.planned.filter((id) => doneOnDay.has(id)) };
 }
 
-export type AgendaItem = { title: string; calendar: string; allDay: boolean; start: string | null; end: string | null };
 type Agenda = { configured: boolean; failed: number; items: AgendaItem[]; busy: Busy };
 
 /**
@@ -164,22 +163,8 @@ async function agendaFor(ctx: ModuleContext, day: string, s: Settings): Promise<
   if (!ctx.calendar || (ctx.settings().useCalendar === false)) return { configured: false, failed: 0, items: [], busy: NO_BUSY };
   try {
     const r = await ctx.calendar.between(dayWindow(day));
-    const localDay = (ms: number) => todayInZone(new Date(ms), ctx.timeZone);
-    // Het opgehaalde venster is ruimer dan de dag (tijdzones); hier alleen wat de dag echt raakt.
-    const touches = (o: { start: number; end: number; allDay: boolean }) =>
-      o.allDay
-        ? new Date(o.start).toISOString().slice(0, 10) <= day && (new Date(o.end).toISOString().slice(0, 10) > day || new Date(o.start).toISOString().slice(0, 10) === day)
-        : localDay(o.start) <= day && (localDay(o.end) > day || (localDay(o.end) === day && timeInZone(new Date(o.end), ctx.timeZone) !== '00:00'));
-    const own = r.occurrences.filter(touches);
-    const items = own
-      .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
-      .map((o) => ({
-        title: o.title.slice(0, 120),
-        calendar: o.calendar,
-        allDay: o.allDay,
-        start: o.allDay ? null : timeInZone(new Date(o.start), ctx.timeZone),
-        end: o.allDay ? null : timeInZone(new Date(o.end), ctx.timeZone)
-      }));
+    const own = r.occurrences.filter((o) => touchesDay(o, day, ctx.timeZone));
+    const items = agendaItems(own, day, ctx.timeZone);
     return { configured: true, failed: r.failed, items, busy: busyMinutes(own, day, ctx.timeZone, s) };
   } catch {
     return { configured: true, failed: ctx.calendar.feeds, items: [], busy: NO_BUSY };

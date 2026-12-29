@@ -29,6 +29,10 @@ Taskgram only reads and writes tasks through the Postgram API.
 - **Recurring tasks** — daily, weekly on chosen days, monthly (a day, the last day, or e.g. the first Monday), yearly, or N days/weeks
   after completion, with an optional end date. Quick Add understands `every monday`, `elke 2 weken`, `elke eerste maandag`.
   Completing one creates exactly one next occurrence; undo removes it again.
+- **Copy a project** — reuse a finished or running project as a template: same tasks, fresh progress, all dates shifted to
+  a new start date.
+- **Events in Upcoming** — with a personal calendar feed (`CALENDAR_FEEDS`), the next seven days show your events above
+  the tasks. Read-only.
 - **Focus timer** — start a visual countdown from any task (timer button, or `Shift+F`). It starts at the
   Dagplanning estimate (else 25 minutes), shows one checklist step at a time, keeps the screen awake, survives a
   reload and folds into a small pill. With push on, the device that started it gets a notification when time is

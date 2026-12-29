@@ -287,6 +287,26 @@ app.post('/api/search', async (c) => {
   return c.json({ results: matched });
 });
 
+// Privé-agenda: alleen morgen, zodat de Dagplanning van vandaag er geen last van heeft.
+app.get('/calendar.ics', (c) => {
+  const d = new Date();
+  const day = (n: number) => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`;
+  };
+  const event = (uid: string, title: string, when: string[]) => ['BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${title}`, ...when, 'END:VEVENT'];
+  return c.body(
+    [
+      'BEGIN:VCALENDAR', 'VERSION:2.0',
+      ...event('a', 'Tandarts', [`DTSTART;TZID=Europe/Amsterdam:${day(1)}T100000`, `DTEND;TZID=Europe/Amsterdam:${day(1)}T110000`]),
+      ...event('b', 'Verjaardag oma', [`DTSTART;VALUE=DATE:${day(1)}`, `DTEND;VALUE=DATE:${day(2)}`]),
+      'END:VCALENDAR'
+    ].join('\r\n'),
+    200,
+    { 'content-type': 'text/calendar' }
+  );
+});
+
 const PORT = 4010;
 // Workspace-tracking (Postgram spec 004) voor de Cockpit-module; vaste, fictieve stand.
 app.get('/api/where', (c) => {

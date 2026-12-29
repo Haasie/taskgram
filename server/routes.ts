@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { addDays, todayInZone } from '../shared/dates.js';
 import { nextTaskDates } from '../shared/recurrence.js';
 import { completedAt, startDate } from '../shared/taskFields.js';
-import type { LinkedEntity, Task } from '../shared/types.js';
+import type { AgendaItem, LinkedEntity, Task } from '../shared/types.js';
+import { copySource, copyTasks, MAX_COPY_TASKS } from '../shared/projectCopy.js';
 import type { AuthEnv } from './auth.js';
+import { agendaItems, dayWindow, type CalendarSource } from './calendar.js';
 import { toProject, toTask, truncate } from './mappers.js';
 import { UpstreamError, type PostgramClient, type RawEntity } from './postgram.js';
 
@@ -128,6 +130,7 @@ const searchBody = z.object({ query: z.string().trim().min(1).max(500) }).strict
 const projectCreate = z
   .object({ content: z.string().trim().min(1).max(20_000), visibility: visibility.optional() })
   .strict();
+const projectCopy = z.object({ name: z.string().trim().min(1).max(200), start_date: date, include_done: z.boolean() }).strict();
 /** Radarvelden op een projectkaart (zie shared/radar.ts). Overige metadata blijft onaangeroerd. */
 const radarMetadata = z
   .object({
@@ -159,7 +162,7 @@ function notFound(what: string): never {
   throw new UpstreamError(404, 'NOT_FOUND', `${what} not found`);
 }
 
-export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; now?: () => Date }) {
+export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; now?: () => Date; calendar?: CalendarSource | null }) {
   const api = new Hono<AuthEnv>();
   const timeZone = opts?.timeZone ?? 'Europe/Amsterdam';
   const now = opts?.now ?? (() => new Date());
@@ -487,6 +490,52 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
     const body = projectUpdate.parse(await c.req.json());
     await requireType(id, 'project');
     return c.json({ project: toProject(await pg.updateEntity(id, body)) });
+  });
+
+  /** Privé-agenda voor Gepland: afspraken per dag. Zonder feeds is `configured` false. */
+  api.get('/calendar', async (c) => {
+    const from = date.parse(c.req.query('from'));
+    const days = z.coerce.number().int().min(1).max(31).parse(c.req.query('days') ?? 7);
+    const byDay: Record<string, AgendaItem[]> = {};
+    if (!opts?.calendar) return c.json({ configured: false, failed: 0, days: byDay });
+    const { occurrences, failed } = await opts.calendar.between(dayWindow(from, days));
+    for (let i = 0; i < days; i++) {
+      const day = addDays(from, i);
+      const items = agendaItems(occurrences, day, timeZone);
+      if (items.length) byDay[day] = items;
+    }
+    return c.json({ configured: true, failed, days: byDay });
+  });
+
+  api.post('/projects/:id/copy', async (c) => {
+    const id = param(c.req.param('id'));
+    const body = projectCopy.parse(await c.req.json());
+    const original = await requireType(id, 'project');
+    const statuses = body.include_done ? [...OPEN_STATUSES, 'done'] : OPEN_STATUSES;
+    const all = (await Promise.all(statuses.map((s) => pg.listTasks(s)))).flat().map(toTask);
+    const source = copySource(all, id, body.include_done);
+    if (source.length > MAX_COPY_TASKS) throw new UpstreamError(400, 'TOO_MANY_TASKS', `At most ${MAX_COPY_TASKS} tasks can be copied`);
+
+    // Naam nieuw, projectnotities mee; radarvelden en tags horen bij het origineel.
+    const notes = (original.content ?? '').split('\n').slice(1).join('\n');
+    const project = await pg.createEntity({ type: 'project', content: notes ? `${body.name}\n${notes}` : body.name, status: 'active', visibility: original.visibility });
+    const copies = copyTasks(source, body.start_date, todayInZone(now(), timeZone));
+    let failed = 0;
+    // Per vijf: vlot genoeg, zonder Postgram te overladen. Eén mislukte taak houdt de rest niet tegen.
+    for (let i = 0; i < copies.length; i += 5) {
+      const results = await Promise.allSettled(
+        copies.slice(i, i + 5).map(async (copy) => {
+          const created = await pg.createTask({ ...copy, metadata: { ...copy.metadata, project_id: project.id } });
+          await setProjectEdge(created.id, project.id, null);
+        })
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled') continue;
+        failed += 1;
+        console.error('[project] taak kopiëren mislukt:', result.reason instanceof Error ? result.reason.message : result.reason);
+      }
+    }
+    return c.json({ project: toProject(project), copied: copies.length - failed, failed }, 201);
   });
 
   return api;

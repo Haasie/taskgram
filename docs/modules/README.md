@@ -24,7 +24,7 @@ item, optionally its own server API, that you switch on or off under **Settings 
 
 ## Shared calendar
 
-Modules that need the personal calendar read it from `ctx.calendar` instead of fetching feeds themselves. There is one
+The core shows the same calendar in *Upcoming* (`GET /api/calendar`). Modules that need the personal calendar read it from `ctx.calendar` instead of fetching feeds themselves. There is one
 source with one cache (15 minutes) for all modules, so a feed is fetched once per quarter-hour however many modules read
 it (iCloud throttles clients that come too often).
 

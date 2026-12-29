@@ -84,7 +84,7 @@ export function createApp(
   if (config.auth.mode === 'oidc') app.route('/auth/oidc', createOidcRoutes(config.auth));
   const requireAuth = authMiddleware(config);
   app.use('/api/*', (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : requireAuth(c, next)));
-  app.route('/api', createApiRoutes(pg, { timeZone: config.appTimezone, ...(opts?.now ? { now: opts.now } : {}) }));
+  app.route('/api', createApiRoutes(pg, { timeZone: config.appTimezone, calendar: moduleRuntime.calendar, ...(opts?.now ? { now: opts.now } : {}) }));
   app.route('/api/push', createPushRoutes({ config, store: pushStore, sender: pushSender }));
   app.route('/api/ai', createAiRoutes({ breakdown: opts?.breakdown !== undefined ? opts.breakdown : createBreakdown(opts?.env ?? {}) }));
   app.route('/api/filters', createFilterRoutes(createFilterStore(config.dataDir ?? './data')));
