@@ -53,6 +53,7 @@ export default defineConfig({
         VAPID_PUBLIC_KEY: vapidKeys.publicKey,
         VAPID_PRIVATE_KEY: vapidKeys.privateKey,
         VAPID_SUBJECT: 'mailto:test@example.com',
+        CALENDAR_FEEDS: JSON.stringify([{ naam: 'Gezin', url: 'http://localhost:4010/calendar.ics' }]),
         KOSYNC_URL: 'http://localhost:4010/kosync',
         KOSYNC_USER: 'e2e',
         KOSYNC_PASSWORD: 'e2e-wachtwoord',

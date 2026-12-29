@@ -1053,3 +1053,107 @@ test('E35: Weekreview toont wat stilligt en verwerkt keuzes, met ongedaan maken 
     await toggle(false);
   }
 });
+
+test('E36: herhaling via snelle invoer en de uitgebreide herhaalopties', async ({ page }) => {
+  await page.goto('/#/inbox');
+  await page.getByRole('button', { name: 'Nieuwe taak' }).click();
+  await page.getByPlaceholder('Nieuwe taak').fill('Afval buiten zetten elke dag');
+  await expect(page.getByTestId('quick-add-magic')).toContainText('Elke dag');
+  await page.getByRole('button', { name: 'Toevoegen' }).click();
+  await expect
+    .poll(async () => (await state()).entities.find((e) => e.content === 'Afval buiten zetten')?.metadata?.recurrence)
+    .toEqual({ type: 'daily', interval: 1 });
+
+  await page.getByText('Inbox taak 2').dblclick();
+  await page.getByRole('button', { name: /^Herhalen/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Herhaling instellen' });
+  await dialog.locator('select').first().selectOption('monthly');
+  await dialog.getByLabel(/^Op/).selectOption('weekday');
+  await dialog.getByLabel('Welke').selectOption('-1');
+  await dialog.getByLabel('Dagen van de week').selectOption('5');
+  await dialog.getByLabel('Eindigt op (optioneel)').fill('2030-12-31');
+  await expect(dialog.getByText('Elke maand op de laatste vrijdag, t/m 31 dec 2030')).toBeVisible();
+  await page.screenshot({ path: 'test-results/herhaling.png' });
+  await dialog.getByRole('button', { name: 'Opslaan' }).click();
+  await expect
+    .poll(async () => (await state()).entities.find((e) => e.id === FIXTURE_IDS.INBOX_TASK_2)?.metadata?.recurrence)
+    .toEqual({ type: 'monthly_weekday', interval: 1, nth: -1, weekday: 5, until: '2030-12-31' });
+});
+
+test('E37: een opgeslagen filter staat ook op een ander apparaat en is daar te verwijderen', async ({ page, browser }) => {
+  const name = `Filter ${Date.now()}`;
+  await page.goto('/#/filter?prio=4');
+  page.once('dialog', (d) => void d.accept(name));
+  await page.getByRole('button', { name: 'Opslaan als filter' }).click();
+  await expect(page.locator('nav').getByRole('button', { name })).toBeVisible();
+
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin, locale: 'nl-NL', viewport: { width: 1280, height: 860 } });
+  try {
+    const second = await other.newPage();
+    await expect(async () => {
+      await second.goto('/#/today');
+      await second.reload();
+      await expect(second.locator('nav').getByRole('button', { name })).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await second.locator('nav').getByRole('button', { name }).click();
+    second.once('dialog', (d) => void d.accept());
+    await second.getByRole('button', { name: 'Filter verwijderen' }).click();
+    await expect.poll(async () => (await (await page.request.get('/api/filters')).json()).items.some((f: { name: string }) => f.name === name)).toBe(false);
+  } finally {
+    await other.close();
+  }
+  await page.reload();
+  await expect(page.locator('nav').getByRole('button', { name: 'Inbox' })).toBeVisible();
+  await expect(page.locator('nav').getByRole('button', { name })).toHaveCount(0);
+});
+
+test('E38: gedeelde link vult snelle invoer; een afgeronde taak is te vinden en te heropenen @mobile', async ({ page, isMobile }) => {
+  await page.goto('/?title=Goed%20artikel&text=https%3A%2F%2Fvoorbeeld.nl%2Fx');
+  const entry = page.getByRole('dialog', { name: 'Nieuwe taak' });
+  await expect(entry.getByPlaceholder('Nieuwe taak')).toHaveValue('Goed artikel');
+  expect(page.url()).not.toContain('voorbeeld');
+  expect((await state()).entities.some((e) => e.content?.startsWith('Goed artikel'))).toBe(false);
+  await entry.getByRole('button', { name: 'Toevoegen' }).click();
+  await expect.poll(async () => (await state()).entities.find((e) => e.content === 'Goed artikel\n\nhttps://voorbeeld.nl/x')?.status).toBe('inbox');
+
+  const res = await page.request.post(`/api/tasks/${FIXTURE_IDS.INBOX_TASK_1}/complete`, { data: { version: 1 }, headers: { 'x-requested-with': 'taskgram' } });
+  expect(res.ok()).toBe(true);
+  await page.goto(isMobile ? '/#/' : '/#/inbox');
+  await page.reload();
+  await page.getByRole('button', { name: /Snel zoeken/ }).click();
+  await page.getByPlaceholder('Zoek taken, projecten, lijsten…').fill('taak inbox 1');
+  await page.getByRole('button', { name: /✓ Inbox taak 1/ }).click();
+  const done = page.getByRole('dialog', { name: 'Inbox taak 1' });
+  await expect(done.getByText(/Afgerond op/)).toBeVisible();
+  await done.getByRole('button', { name: 'Heropenen' }).click();
+  await expect.poll(async () => (await state()).entities.find((e) => e.id === FIXTURE_IDS.INBOX_TASK_1)?.status).toBe('next');
+});
+
+test('E39: Gepland toont afspraken uit de privé-agenda @mobile', async ({ page }, info) => {
+  await page.goto('/#/upcoming');
+  const events = page.getByRole('list', { name: 'Afspraken' });
+  await expect(events).toHaveCount(1);
+  await expect(events.getByText('Verjaardag oma')).toBeVisible();
+  await expect(events.getByText('10:00–11:00')).toBeVisible();
+  await expect(events.getByText('Tandarts')).toBeVisible();
+  await page.screenshot({ path: `test-results/agenda-${info.project.name}.png` });
+});
+
+test('E40: een project kopiëren neemt afgeronde taken mee als nieuwe taken', async ({ page }) => {
+  await page.request.post(`/api/tasks/${FIXTURE_IDS.PROJECT_TASK_1}/complete`, { data: { version: 1 }, headers: { 'x-requested-with': 'taskgram' } });
+  await page.goto(`/#/project/${FIXTURE_IDS.PROJECT_1}`);
+  await page.getByRole('button', { name: 'Projectmenu' }).click();
+  await page.getByRole('button', { name: 'Kopiëren…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Project kopiëren' });
+  await dialog.getByLabel('Naam').fill('Project Beta');
+  await page.screenshot({ path: 'test-results/kopie.png' });
+  await dialog.getByRole('button', { name: 'Kopiëren', exact: true }).click();
+
+  await expect(page.locator('main').getByText('Project taak 1')).toBeVisible();
+  const { entities, edges } = await state();
+  const copy = entities.find((e) => e.content === 'Project Beta')!;
+  const task = entities.find((e) => e.metadata?.project_id === copy.id)!;
+  expect(task).toMatchObject({ content: 'Project taak 1', status: 'next' });
+  expect(edges.some((e) => e.source_id === task.id && e.target_id === copy.id && e.relation === 'part_of')).toBe(true);
+  expect(entities.find((e) => e.id === FIXTURE_IDS.PROJECT_TASK_1)?.status).toBe('done');
+});

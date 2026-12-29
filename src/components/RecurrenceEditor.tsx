@@ -31,19 +31,30 @@ const WEEKDAYS_EN = [
   { label: 'Su', value: 0 }
 ];
 
+type Kind = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'after_completion';
+type MonthlyMode = 'day' | 'last' | 'weekday';
+const kindOf = (rule: RecurrenceRule | null): Kind => (!rule ? 'none' : rule.type === 'monthly_weekday' ? 'monthly' : rule.type);
+const modeOf = (rule: RecurrenceRule | null): MonthlyMode => (rule?.type === 'monthly_weekday' ? 'weekday' : rule?.type === 'monthly' && rule.day === 31 ? 'last' : 'day');
+
 export function RecurrenceEditor({ task, open, onClose }: Props) {
   const lang = useLang();
   const current = task.metadata.recurrence ?? null;
 
-  const [kind, setKind] = useState<'none' | 'daily' | 'weekly' | 'monthly' | 'after_completion'>(
-    current ? current.type : 'none'
-  );
+  const now = new Date();
+  const [kind, setKind] = useState<Kind>(kindOf(current));
+  const [monthlyMode, setMonthlyMode] = useState<MonthlyMode>(modeOf(current));
+  const [nth, setNth] = useState(current?.type === 'monthly_weekday' ? current.nth : 1);
+  const [nthWeekday, setNthWeekday] = useState(current?.type === 'monthly_weekday' ? current.weekday : 1);
+  const [yearlyInterval, setYearlyInterval] = useState(current?.type === 'yearly' ? current.interval : 1);
+  const [yearMonth, setYearMonth] = useState(current?.type === 'yearly' ? current.month : now.getMonth() + 1);
+  const [yearDay, setYearDay] = useState(current?.type === 'yearly' ? current.day : now.getDate());
+  const [until, setUntil] = useState(current?.until ?? '');
   const [dailyInterval, setDailyInterval] = useState(current?.type === 'daily' ? current.interval : 1);
   const [weeklyInterval, setWeeklyInterval] = useState(current?.type === 'weekly' ? current.interval : 1);
   const [weekdays, setWeekdays] = useState<number[]>(
     current?.type === 'weekly' ? current.weekdays : [new Date().getDay()]
   );
-  const [monthlyInterval, setMonthlyInterval] = useState(current?.type === 'monthly' ? current.interval : 1);
+  const [monthlyInterval, setMonthlyInterval] = useState(current?.type === 'monthly' || current?.type === 'monthly_weekday' ? current.interval : 1);
   const [monthlyDay, setMonthlyDay] = useState(current?.type === 'monthly' ? current.day : new Date().getDate());
   const [afterEvery, setAfterEvery] = useState(current?.type === 'after_completion' ? current.every : 1);
   const [afterUnit, setAfterUnit] = useState<'day' | 'week'>(
@@ -53,7 +64,19 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
   useEffect(() => {
     if (open) {
       const rec = task.metadata.recurrence ?? null;
-      setKind(rec ? rec.type : 'none');
+      setKind(kindOf(rec));
+      setMonthlyMode(modeOf(rec));
+      setUntil(rec?.until ?? '');
+      if (rec?.type === 'monthly_weekday') {
+        setMonthlyInterval(rec.interval);
+        setNth(rec.nth);
+        setNthWeekday(rec.weekday);
+      }
+      if (rec?.type === 'yearly') {
+        setYearlyInterval(rec.interval);
+        setYearMonth(rec.month);
+        setYearDay(rec.day);
+      }
       if (rec?.type === 'daily') setDailyInterval(rec.interval);
       if (rec?.type === 'weekly') {
         setWeeklyInterval(rec.interval);
@@ -81,11 +104,13 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
       weekdays: [...new Set(selectedDays)].sort((a, b) => a - b)
     };
   } else if (kind === 'monthly') {
-    activeRule = {
-      type: 'monthly',
-      interval: Math.max(1, monthlyInterval || 1),
-      day: Math.min(31, Math.max(1, monthlyDay || 1))
-    };
+    const interval = Math.min(12, Math.max(1, monthlyInterval || 1));
+    activeRule =
+      monthlyMode === 'weekday'
+        ? { type: 'monthly_weekday', interval, nth, weekday: nthWeekday }
+        : { type: 'monthly', interval, day: monthlyMode === 'last' ? 31 : Math.min(31, Math.max(1, monthlyDay || 1)) };
+  } else if (kind === 'yearly') {
+    activeRule = { type: 'yearly', interval: Math.min(10, Math.max(1, yearlyInterval || 1)), month: yearMonth, day: Math.min(31, Math.max(1, yearDay || 1)) };
   } else if (kind === 'after_completion') {
     activeRule = {
       type: 'after_completion',
@@ -93,6 +118,7 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
       unit: afterUnit
     };
   }
+  if (activeRule && until) activeRule = { ...activeRule, until };
 
   const toggleWeekday = (day: number) => {
     setWeekdays((prev) => {
@@ -132,6 +158,7 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
             <option value="daily">{t('recurrence.daily')}</option>
             <option value="weekly">{t('recurrence.weekly')}</option>
             <option value="monthly">{t('recurrence.monthly')}</option>
+            <option value="yearly">{t('recurrence.yearly')}</option>
             <option value="after_completion">{t('recurrence.afterCompletion')}</option>
           </select>
         </div>
@@ -201,17 +228,62 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
                 className="input w-full"
               />
             </div>
-            <div>
-              <label className="section-label mb-1 block">{t('recurrence.monthDay')}</label>
-              <input
-                type="number"
-                min={1}
-                max={31}
-                value={monthlyDay}
-                onChange={(e) => setMonthlyDay(Math.min(31, Math.max(1, parseInt(e.target.value, 10) || 1)))}
-                className="input w-full"
-              />
-            </div>
+            <label>
+              <span className="section-label mb-1 block">{t('recurrence.monthOn')}</span>
+              <select value={monthlyMode} onChange={(e) => setMonthlyMode(e.target.value as MonthlyMode)} className="input w-full">
+                <option value="day">{t('recurrence.onDay')}</option>
+                <option value="last">{t('recurrence.onLastDay')}</option>
+                <option value="weekday">{t('recurrence.onWeekday')}</option>
+              </select>
+            </label>
+            {monthlyMode === 'day' && (
+              <label className="col-span-2">
+                <span className="section-label mb-1 block">{t('recurrence.monthDay')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={monthlyDay}
+                  onChange={(e) => setMonthlyDay(Math.min(31, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+                  className="input w-full"
+                />
+              </label>
+            )}
+            {monthlyMode === 'weekday' && (
+              <>
+                <select value={nth} onChange={(e) => setNth(Number(e.target.value))} className="input w-full" aria-label={t('recurrence.which')}>
+                  {([1, 2, 3, 4, -1] as const).map((n) => (
+                    <option key={n} value={n}>{t(`recurrence.nth.${n}`)}</option>
+                  ))}
+                </select>
+                <select value={nthWeekday} onChange={(e) => setNthWeekday(Number(e.target.value))} className="input w-full" aria-label={t('recurrence.weekdays')}>
+                  {weekdayList.map(({ label, value }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+        )}
+
+        {kind === 'yearly' && (
+          <div className="grid grid-cols-3 gap-3">
+            <label>
+              <span className="section-label mb-1 block">{t('recurrence.everyNYears')}</span>
+              <input type="number" min={1} max={10} value={yearlyInterval} onChange={(e) => setYearlyInterval(Math.max(1, parseInt(e.target.value, 10) || 1))} className="input w-full" />
+            </label>
+            <label>
+              <span className="section-label mb-1 block">{t('recurrence.monthDay')}</span>
+              <input type="number" min={1} max={31} value={yearDay} onChange={(e) => setYearDay(Math.min(31, Math.max(1, parseInt(e.target.value, 10) || 1)))} className="input w-full" />
+            </label>
+            <label>
+              <span className="section-label mb-1 block">{t('recurrence.month')}</span>
+              <select value={yearMonth} onChange={(e) => setYearMonth(Number(e.target.value))} className="input w-full">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <option key={i} value={i + 1}>{new Intl.DateTimeFormat(lang === 'nl' ? 'nl-NL' : 'en-GB', { month: 'long' }).format(new Date(2024, i, 1))}</option>
+                ))}
+              </select>
+            </label>
           </div>
         )}
 
@@ -240,6 +312,13 @@ export function RecurrenceEditor({ task, open, onClose }: Props) {
               </select>
             </div>
           </div>
+        )}
+
+        {activeRule && (
+          <label className="block">
+            <span className="section-label mb-1 block">{t('recurrence.until')}</span>
+            <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="input w-full" />
+          </label>
         )}
 
         {activeRule && (

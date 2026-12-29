@@ -75,6 +75,7 @@ export function createModuleRuntime(deps: ModuleDeps) {
   );
   return {
     store: deps.store,
+    calendar,
     contexts,
     /** Pushberichten langs ingeschakelde modules met een digest-haak; een fout in een module laat het bericht ongemoeid. */
     async augmentDigest(kind: 'morning' | 'evening', message: DigestMessage | null, lang: 'nl' | 'en') {

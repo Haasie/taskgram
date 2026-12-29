@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { Project, Task, Visibility } from '../../shared/types.js';
 import { AREAS, countFor, overdueCount, type ListKind } from '../lib/lists';
 import { isFavorite, isOpen, projectId } from '../../shared/taskFields.js';
-import { loadSavedFilters, subscribeSavedFilters } from '../lib/filters';
+import { savedFilters as filterStore } from '../lib/savedFilters';
 import type { Route } from '../lib/useHashView';
 import { EXTRA_META, LIST_META, ProgressRing } from './icons';
 import { projectTitle } from './UiContext';
@@ -68,7 +68,7 @@ export function Sidebar({ route, tasks, projects, today, onNavigate, onNewProjec
   useLang();
   const modules = useEnabledModules();
   const { online } = useSyncStatus();
-  const savedFilters = useSyncExternalStore(subscribeSavedFilters, loadSavedFilters);
+  const savedFilters = useSyncExternalStore(filterStore.subscribe, filterStore.load);
   const favorites = tasks.filter((t) => isOpen(t) && isFavorite(t)).length;
 
   const listItem = (kind: ListKind) => {

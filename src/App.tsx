@@ -13,11 +13,11 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useQuery } from '@tanstack/react-query';
-import { Box, CheckCircle2, ChevronLeft, Columns3, Keyboard, List as ListIcon, MoreHorizontal, Plus, Archive as ArchiveIcon, Settings } from 'lucide-react';
+import { Box, CheckCircle2, ChevronLeft, Columns3, Keyboard, List as ListIcon, MoreHorizontal, Copy, Plus, Archive as ArchiveIcon, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Project, Task, Visibility } from '../shared/types.js';
 import { api } from './lib/api';
-import { formatLong, formatMonth, todayISO } from '../shared/dates.js';
+import { addDays, formatLong, formatMonth, todayISO } from '../shared/dates.js';
 import { isFavorite, isOpen, priority, projectId, sortOrder } from '../shared/taskFields.js';
 import { boardColumn, projectLayout, setProjectLayout, type BoardColumn } from './lib/filters';
 import { dropPatch } from './lib/dnd';
@@ -25,6 +25,8 @@ import { AREAS, buildSections, orderBetween, type ListKind, type Section, type V
 import { completeTask, createProject, onTaskIdRewritten, reopenTask, updateProject, updateTask, useProjects, useTasks, deleteTask } from './lib/queries';
 import { Board } from './components/Board';
 import { FilterBar } from './components/FilterBar';
+import { savedFilters } from './lib/savedFilters';
+import { takeShare } from './lib/share';
 import { splitContent } from './lib/task';
 import { showToast } from './lib/toast';
 import { useSyncStatus } from './lib/sync';
@@ -44,6 +46,9 @@ import { TaskRow } from './components/TaskRow';
 import { Toasts } from './components/Toasts';
 import { UpdateBar } from './components/UpdateBar';
 import { TabBar, isTabRoute } from './components/TabBar';
+import { DayAgenda } from './components/DayAgenda';
+import { ProjectCopyDialog } from './components/ProjectCopyDialog';
+import { DoneTaskDialog } from './components/DoneTaskDialog';
 import { TaskEditor } from './components/TaskEditor';
 import { FocusTimer } from './components/FocusTimer';
 import { getFocus, startFocus } from './lib/focus';
@@ -55,6 +60,9 @@ import { useStartupModule } from './lib/modules';
 import { t, useLang } from './i18n/index.js';
 
 const LIST_KEYS: ListKind[] = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'waiting', 'logbook'];
+
+// Vóór de eerste weergave, zodat de route meteen klopt.
+const shared = takeShare();
 
 function useToday() {
   const [today, setToday] = useState(todayISO);
@@ -107,7 +115,10 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [picker, setPicker] = useState<PickerState>(null);
-  const [entry, setEntry] = useState<{ open: boolean; defaults: QuickEntryDefaults }>({ open: false, defaults: {} });
+  const [entry, setEntry] = useState<{ open: boolean; defaults: QuickEntryDefaults }>(
+    shared ? { open: true, defaults: { when: { kind: 'inbox' }, ...shared } } : { open: false, defaults: {} }
+  );
+  const [doneTask, setDoneTask] = useState<Task | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dragging, setDragging] = useState<Task | null>(null);
@@ -129,10 +140,29 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Filters zijn op elk apparaat gelijk: ophalen na inloggen, bij terugkeren naar de app en bij weer online.
+  const signedIn = me.data !== undefined;
+  useEffect(() => {
+    if (!signedIn) return;
+    const sync = () => void savedFilters.sync();
+    sync();
+    window.addEventListener('focus', sync);
+    window.addEventListener('online', sync);
+    return () => (window.removeEventListener('focus', sync), window.removeEventListener('online', sync));
+  }, [signedIn]);
+
   const openModule = useCallback((id: string) => navigate({ kind: 'module', id }), [navigate]);
   useStartupModule(route.kind, openModule);
 
   const view: View | null = route.kind === 'home' || route.kind === 'module' ? null : route;
+  const agenda = useQuery({
+    queryKey: ['agenda', today],
+    queryFn: () => api.calendar(addDays(today, 1), 7),
+    enabled: view?.kind === 'upcoming',
+    staleTime: 5 * 60_000,
+    retry: false,
+    meta: { persist: true }
+  });
   // Filterwijzigingen veranderen de query; dat is geen nieuwe weergave.
   const viewKey = route.kind === 'module' ? `module:${route.id}` : view ? JSON.stringify(view.kind === 'filter' ? { kind: 'filter', savedId: view.savedId } : view) : 'home';
   const [layout, setLayout] = useState<'list' | 'board'>('list');
@@ -411,7 +441,7 @@ export function App() {
     if (view.kind === 'project') {
       const project = projectsById.get(view.id);
       return project ? (
-        <ProjectHeader project={project} layout={layout} onLayout={changeLayout} onDone={() => navigate({ kind: 'anytime' })} />
+        <ProjectHeader project={project} layout={layout} onLayout={changeLayout} onDone={() => navigate({ kind: 'anytime' })} onCopied={(id) => navigate({ kind: 'project', id })} />
       ) : (
         <ViewTitle icon={<Box size={26} className="text-zinc-400" />} title={t('quickFind.project')} />
       );
@@ -500,7 +530,12 @@ export function App() {
         // Op desktop blijven lege dagen staan: het zijn sleepdoelen om een taak in te plannen.
         hideEmptySections={view.kind === 'upcoming' && !isDesktop}
         emptyText={emptyTextForView(view)}
+        sectionExtra={(key) => {
+          const items = view.kind === 'upcoming' ? agenda.data?.days[key] : undefined;
+          return items ? <DayAgenda items={items} /> : null;
+        }}
       >
+        {view.kind === 'upcoming' && !!agenda.data?.failed && <p className="text-xs text-zinc-500" role="status">{t('agenda.failed')}</p>}
         {areaProjects.length > 0 && (
           <ul className="mb-6 space-y-1">
             {areaProjects.map((p) => {
@@ -635,7 +670,8 @@ export function App() {
       )}
 
       <QuickEntry open={entry.open} defaults={entry.defaults} onClose={() => setEntry((s) => ({ ...s, open: false }))} />
-      <QuickFind open={findOpen} onClose={() => setFindOpen(false)} tasks={tasks} projects={projects} onNavigate={navigate} onOpenTask={openTask} />
+      <QuickFind open={findOpen} onClose={() => setFindOpen(false)} tasks={tasks} projects={projects} onNavigate={navigate} onOpenTask={openTask} onOpenDone={setDoneTask} />
+      <DoneTaskDialog task={doneTask} onClose={() => setDoneTask(null)} />
       <WhenPicker state={picker} onClose={() => setPicker(null)} onWhen={applyWhen} onDeadline={(task, date) => void updateTask(task, { metadata: { due_date: date } })} />
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConflictDialog open={conflictDialogOpen} onClose={() => setConflictDialogOpen(false)} />
@@ -677,16 +713,19 @@ function ProjectHeader({
   project,
   layout,
   onLayout,
-  onDone
+  onDone,
+  onCopied
 }: {
   project: Project;
   layout: 'list' | 'board';
   onLayout: (layout: 'list' | 'board') => void;
   onDone: () => void;
+  onCopied: (id: string) => void;
 }) {
   const { online } = useSyncStatus();
   const [title, setTitle] = useState(projectTitle(project));
   const [menu, setMenu] = useState(false);
+  const [copying, setCopying] = useState(false);
   useEffect(() => setTitle(projectTitle(project)), [project]);
   const [first = '', ...rest] = project.content.split('\n');
   const body = rest.join('\n').trim();
@@ -741,6 +780,15 @@ function ProjectHeader({
                 disabled={!online}
                 title={!online ? t('toast.offline') : undefined}
                 className="menu-item disabled:opacity-50"
+                onClick={() => (setMenu(false), setCopying(true))}
+              >
+                <Copy size={15} /> {t('project.copyMenu')}
+              </button>
+              <button
+                type="button"
+                disabled={!online}
+                title={!online ? t('toast.offline') : undefined}
+                className="menu-item disabled:opacity-50"
                 onClick={() => {
                   if (!online) return;
                   void updateProject(project.id, { status: 'done' });
@@ -768,6 +816,7 @@ function ProjectHeader({
           )}
         </div>
       </div>
+      {copying && <ProjectCopyDialog project={project} onClose={() => setCopying(false)} onCopied={onCopied} />}
       {body && (
         <details className="mt-2 pl-9 text-sm text-zinc-500">
           <summary className="cursor-pointer text-xs">{t('project.notes')}</summary>

@@ -2,18 +2,14 @@ import { Save, Trash2, X } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { Project, Visibility } from '../../shared/types.js';
 import {
-  deleteSavedFilter,
   EMPTY_FILTER,
   filterToQuery,
-  loadSavedFilters,
   queryToFilter,
-  saveFilter,
-  subscribeSavedFilters,
-  updateSavedFilter,
   type DueFilter,
   type SortKey,
   type TaskFilter
 } from '../lib/filters';
+import { savedFilters } from '../lib/savedFilters';
 import { AREAS } from '../lib/lists';
 import { PrioritySelect } from './Priority';
 import { projectTitle } from './UiContext';
@@ -33,22 +29,22 @@ const SORTS: SortKey[] = ['manual', 'due', 'priority', 'title', 'created'];
 
 export function FilterBar({ query, savedId, count, allTags, projects, onChange }: Props) {
   useLang();
-  const saved = useSyncExternalStore(subscribeSavedFilters, loadSavedFilters).find((f) => f.id === savedId);
+  const saved = useSyncExternalStore(savedFilters.subscribe, savedFilters.load).find((f) => f.id === savedId);
   const filter = queryToFilter(query);
   const set = (patch: Partial<TaskFilter>) => onChange(filterToQuery({ ...filter, ...patch }), savedId, { replace: true });
   const dirty = saved ? saved.query !== query : query !== '';
 
   const save = () => {
-    if (saved) return updateSavedFilter(saved.id, query);
+    if (saved) return savedFilters.update(saved.id, query);
     const name = window.prompt(t('filter.namePrompt'))?.trim();
     if (!name) return;
-    const created = saveFilter(name, query);
+    const created = savedFilters.save(name, query);
     onChange(query, created.id, { replace: true });
   };
 
   const remove = () => {
     if (!saved || !window.confirm(t('filter.deleteConfirm', { name: saved.name }))) return;
-    deleteSavedFilter(saved.id);
+    savedFilters.remove(saved.id);
     onChange('', undefined, { replace: true });
   };
 

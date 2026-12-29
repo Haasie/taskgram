@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Project, Task } from '../../shared/types.js';
-import { isOpen } from '../../shared/taskFields.js';
+import { formatShort } from '../../shared/dates.js';
+import { completionDay, isOpen } from '../../shared/taskFields.js';
+import { api } from '../lib/api';
 import { splitContent } from '../lib/task';
 import type { Route } from '../lib/useHashView';
 import { LIST_META } from './icons';
@@ -18,14 +21,24 @@ type Props = {
   projects: Project[];
   onNavigate: (route: Route) => void;
   onOpenTask: (task: Task) => void;
+  onOpenDone: (task: Task) => void;
 };
 
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export function QuickFind({ open, onClose, tasks, projects, onNavigate, onOpenTask }: Props) {
+export function QuickFind({ open, onClose, tasks, projects, onNavigate, onOpenTask, onOpenDone }: Props) {
   useLang();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+
+  // Afgeronde taken staan op de server; pas zoeken als er even niet getypt wordt.
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(query.trim()), 250);
+    return () => clearTimeout(id);
+  }, [query]);
+  const done = useQuery({ queryKey: ['logbook-search', term], queryFn: () => api.searchLogbook(term), enabled: open && term.length >= 2, retry: false });
+  const doneHits = query.trim() === term && term.length >= 2 ? done.data : undefined;
 
   const results = useMemo<Result[]>(() => {
     const q = normalize(query.trim());
@@ -40,8 +53,12 @@ export function QuickFind({ open, onClose, tasks, projects, onNavigate, onOpenTa
       .filter((tItem) => isOpen(tItem) && (normalize(tItem.content).includes(q) || tItem.tags.some((tag) => normalize(tag).includes(q))))
       .slice(0, 30)
       .map((tItem) => ({ key: `t:${tItem.id}`, label: splitContent(tItem.content).title, hint: tItem.tags.slice(0, 2).join(', ') || t('quickFind.task'), run: () => onOpenTask(tItem) }));
-    return [...lists, ...projectHits, ...taskHits];
-  }, [query, tasks, projects, onNavigate, onOpenTask]);
+    const doneResults = (doneHits ?? []).map((task) => {
+      const day = completionDay(task);
+      return { key: `d:${task.id}`, label: `✓ ${splitContent(task.content).title}`, hint: `${t('quickFind.done')}${day ? ` · ${formatShort(day)}` : ''}`, run: () => onOpenDone(task) };
+    });
+    return [...lists, ...projectHits, ...taskHits, ...doneResults];
+  }, [query, tasks, projects, doneHits, onNavigate, onOpenTask, onOpenDone]);
 
   const choose = (r: Result | undefined) => {
     if (!r) return;

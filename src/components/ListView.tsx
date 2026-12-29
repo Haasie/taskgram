@@ -14,6 +14,8 @@ type Props = {
   /** Verberg secties zonder taken (Gepland: geen rij lege dagen). */
   hideEmptySections?: boolean;
   children?: ReactNode;
+  /** Extra inhoud boven de taken van een sectie (Gepland: afspraken); null = niets. */
+  sectionExtra?: (key: string) => ReactNode;
   renderRow: (task: Section['tasks'][number], opts: { showProject: boolean; showWhen: boolean }) => ReactNode;
 };
 
@@ -31,7 +33,7 @@ function SectionBlock({ section, children }: { section: Section; children: React
   );
 }
 
-export function ListView({ header, sections, showProject = false, showWhen = false, emptyText, hideEmptySections = false, children, renderRow }: Props) {
+export function ListView({ header, sections, showProject = false, showWhen = false, emptyText, hideEmptySections = false, children, sectionExtra, renderRow }: Props) {
   useLang();
   const [tag, setTag] = useState<string | null>(null);
   const [showTags, setShowTags] = useState(false);
@@ -72,16 +74,19 @@ export function ListView({ header, sections, showProject = false, showWhen = fal
         </div>
       )}
       {children}
-      {visible.map((section) =>
-        section.tasks.length === 0 && (!section.title || hideEmptySections) ? null : (
+      {visible.map((section) => {
+        const extra = sectionExtra?.(section.key) ?? null;
+        if (section.tasks.length === 0 && !extra && (!section.title || hideEmptySections)) return null;
+        return (
           <SectionBlock key={section.key} section={section}>
+            {extra}
             <SortableContext items={section.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
               <ul className="-mx-2">{section.tasks.map((t) => renderRow(t, { showProject, showWhen }))}</ul>
             </SortableContext>
           </SectionBlock>
-        )
-      )}
-      {total === 0 && !children && <p className="mt-16 text-center text-sm text-zinc-400">{emptyText}</p>}
+        );
+      })}
+      {total === 0 && !children && !visible.some((s) => sectionExtra?.(s.key)) && <p className="mt-16 text-center text-sm text-zinc-400">{emptyText}</p>}
     </div>
   );
 }

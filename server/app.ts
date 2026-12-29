@@ -9,6 +9,7 @@ import { UpstreamError, type PostgramClient } from './postgram.js';
 import { createApiRoutes } from './routes.js';
 import { createAuthApiRoutes, createOidcRoutes } from './auth/routes.js';
 import { createAiRoutes, createBreakdown, type Breakdown } from './ai.js';
+import { createFilterRoutes, createFilterStore } from './filters.js';
 import { createPushRoutes } from './push/routes.js';
 import { createSender, type PushSender } from './push/sender.js';
 import { createPushStore, type PushStore } from './push/store.js';
@@ -83,9 +84,10 @@ export function createApp(
   if (config.auth.mode === 'oidc') app.route('/auth/oidc', createOidcRoutes(config.auth));
   const requireAuth = authMiddleware(config);
   app.use('/api/*', (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : requireAuth(c, next)));
-  app.route('/api', createApiRoutes(pg, { timeZone: config.appTimezone, ...(opts?.now ? { now: opts.now } : {}) }));
+  app.route('/api', createApiRoutes(pg, { timeZone: config.appTimezone, calendar: moduleRuntime.calendar, ...(opts?.now ? { now: opts.now } : {}) }));
   app.route('/api/push', createPushRoutes({ config, store: pushStore, sender: pushSender }));
   app.route('/api/ai', createAiRoutes({ breakdown: opts?.breakdown !== undefined ? opts.breakdown : createBreakdown(opts?.env ?? {}) }));
+  app.route('/api/filters', createFilterRoutes(createFilterStore(config.dataDir ?? './data')));
   app.route('/api/modules', createModuleRoutes(moduleRuntime));
   app.all('/api/*', (c) => c.json({ error: { code: 'NOT_FOUND', message: 'Unknown endpoint' } }, 404));
 

@@ -1,4 +1,5 @@
-import { addDays } from '../shared/dates.js';
+import { addDays, timeInZone, todayInZone } from '../shared/dates.js';
+import type { AgendaItem } from '../shared/types.js';
 import { occurrencesBetween, parseICS, type CalEvent, type Occurrence } from '../shared/ical.js';
 
 /**
@@ -108,3 +109,22 @@ export function calendarFromEnv(env: Record<string, string | undefined>, timeZon
 }
 
 export const dayWindow = (day: string, days = 1): CalendarWindow => ({ fromDay: day, toDay: addDays(day, days) });
+
+/** Raakt deze afspraak de lokale dag? Het opgehaalde venster is ruimer dan de dag (tijdzones). */
+export function touchesDay(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day: string, timeZone: string): boolean {
+  if (o.allDay) {
+    const [start, end] = [o.start, o.end].map((ms) => new Date(ms).toISOString().slice(0, 10)) as [string, string];
+    return start <= day && (end > day || start === day);
+  }
+  const end = todayInZone(new Date(o.end), timeZone);
+  return todayInZone(new Date(o.start), timeZone) <= day && (end > day || (end === day && timeInZone(new Date(o.end), timeZone) !== '00:00'));
+}
+
+/** Afspraken van één dag voor weergave: hele dagen eerst, dan op tijd. */
+export function agendaItems(occurrences: Occurrence[], day: string, timeZone: string): AgendaItem[] {
+  const time = (o: Occurrence, ms: number) => (o.allDay ? null : timeInZone(new Date(ms), timeZone));
+  return occurrences
+    .filter((o) => touchesDay(o, day, timeZone))
+    .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
+    .map((o) => ({ title: o.title.slice(0, 120), calendar: o.calendar, allDay: o.allDay, start: time(o, o.start), end: time(o, o.end) }));
+}

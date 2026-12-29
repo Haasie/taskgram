@@ -1,7 +1,8 @@
-import { Box, CalendarDays, Flag, Moon, MoreHorizontal, Star, Archive, Inbox, Sparkles } from 'lucide-react';
+import { Box, CalendarDays, Flag, Moon, MoreHorizontal, Star, Archive, Inbox, Repeat, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Visibility } from '../../shared/types.js';
 import { formatShort, todayISO } from '../../shared/dates.js';
+import { describeRule } from '../../shared/recurrence.js';
 import { AREAS } from '../lib/lists';
 import { createTask } from '../lib/queries';
 import { joinContent } from '../lib/task';
@@ -14,10 +15,10 @@ import { TagEditor } from './TagEditor';
 import { projectTitle, useUi } from './UiContext';
 import { t, useLang } from '../i18n/index.js';
 
-export type QuickEntryDefaults = { when?: WhenChoice; projectId?: string; visibility?: Visibility };
+export type QuickEntryDefaults = { when?: WhenChoice; projectId?: string; visibility?: Visibility; title?: string; notes?: string };
 
 export function QuickEntry({ open, defaults, onClose }: { open: boolean; defaults: QuickEntryDefaults; onClose: () => void }) {
-  useLang();
+  const lang = useLang();
   const ui = useUi();
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -41,24 +42,26 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
 
   useEffect(() => {
     if (!open) return;
-    setTitle('');
-    setNotes('');
+    setTitle(defaults.title ?? '');
+    setNotes(defaults.notes ?? '');
     setTags([]);
     setDue(null);
     setPriority(0);
     setCalendar(null);
-    setMore(false);
+    setMore(!!defaults.notes);
     setWhen(defaults.when ?? { kind: 'inbox' });
     setProjectId(defaults.projectId ?? '');
     setVisibility(defaults.projectId ? ui.projectsById.get(defaults.projectId)?.visibility ?? 'personal' : defaults.visibility ?? 'personal');
-  }, [open, defaults, ui.projectsById]);
+    // Alleen bij openen: verversende projecten mogen wat je al typte niet wissen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaults]);
 
   const magic = useMemo(
     () => parseQuickAdd(title, { today: ui.today, projects: ui.projects.map((p) => ({ id: p.id, title: projectTitle(p) })) }),
     [title, ui.today, ui.projects]
   );
   const magicProject = magic.projectId ? ui.projectsById.get(magic.projectId) : undefined;
-  const hasMagic = magic.tags.length > 0 || magic.projectId || magic.priority || magic.when || magic.due;
+  const hasMagic = magic.tags.length > 0 || magic.projectId || magic.priority || magic.when || magic.due || magic.recurrence;
 
   const submit = async (keepOpen = false) => {
     if (!title.trim() || saving) return;
@@ -81,7 +84,8 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
         ...patch.metadata,
         ...(deadlineDate ? { due_date: deadlineDate } : {}),
         ...(pid ? { project_id: pid } : {}),
-        ...(prio ? { priority: prio } : {})
+        ...(prio ? { priority: prio } : {}),
+        ...(magic.recurrence ? { recurrence: magic.recurrence } : {})
       }
     });
     setSaving(false);
@@ -145,6 +149,11 @@ export function QuickEntry({ open, defaults, onClose }: { open: boolean; default
             {magic.due && (
               <span className="chip">
                 <Flag size={12} /> {formatShort(magic.due, ui.today)}
+              </span>
+            )}
+            {magic.recurrence && (
+              <span className="chip">
+                <Repeat size={12} /> {describeRule(magic.recurrence, lang)}
               </span>
             )}
           </div>

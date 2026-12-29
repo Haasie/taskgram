@@ -26,8 +26,13 @@ Taskgram only reads and writes tasks through the Postgram API.
 - **Optional modules** — extra views you switch on, off and configure in Settings (stored on the server, so
   every device agrees): the **Leesdossier** reading list and the **Radar** project boards. Add your own as a
   folder under `modules/`; see [docs/modules](docs/modules/README.md).
-- **Recurring tasks** — daily, weekly on chosen days, monthly, or N days/weeks after completion.
+- **Recurring tasks** — daily, weekly on chosen days, monthly (a day, the last day, or e.g. the first Monday), yearly, or N days/weeks
+  after completion, with an optional end date. Quick Add understands `every monday`, `elke 2 weken`, `elke eerste maandag`.
   Completing one creates exactly one next occurrence; undo removes it again.
+- **Copy a project** — reuse a finished or running project as a template: same tasks, fresh progress, all dates shifted to
+  a new start date.
+- **Events in Upcoming** — with a personal calendar feed (`CALENDAR_FEEDS`), the next seven days show your events above
+  the tasks. Read-only.
 - **Focus timer** — start a visual countdown from any task (timer button, or `Shift+F`). It starts at the
   Dagplanning estimate (else 25 minutes), shows one checklist step at a time, keeps the screen awake, survives a
   reload and folds into a small pill. With push on, the device that started it gets a notification when time is
@@ -45,6 +50,9 @@ Taskgram only reads and writes tasks through the Postgram API.
   reminders (Web Push; on iOS after adding the app to the home screen).
 - **Login your way** — built-in password login, a trusted reverse proxy (Authelia, Authentik,
   oauth2-proxy, Cosmos Cloud, …) or OpenID Connect.
+- **Share to Taskgram** — on Android the installed app appears in the share menu and opens Quick Entry with the shared
+  text or link. iOS has no share target for web apps: make a Shortcut that opens `https://<your-host>/?text=<shared text>`.
+- **Search completed tasks** — Quick Find also looks through the logbook on the server, and can reopen what it finds.
 - **Dutch and English** interface.
 
 ## How it works
@@ -84,7 +92,7 @@ allows task operations (plus read-only knowledge search for linking).
 | Pinned | `metadata.favorite` |
 | Task relations | Postgram edges between tasks (`blocked_by`, `part_of`, `depends_on`, `duplicates`, `related_to`) |
 | Board column | derived from `status` (inbox, next/active/scheduled, waiting, someday, done) |
-| Saved filters | stored per device in the browser (`localStorage`) |
+| Saved filters | `filters.json` in `DATA_DIR` on the Taskgram server, cached in the browser for offline use |
 | Module on/off | `modules.json` in `DATA_DIR` on the Taskgram server |
 | Leesdossier book | a `document` tagged `book`; fields in `metadata` (`title`, `author`, `status` = `te-lezen`/`lezend`/`uit`/`gestaakt`, `cat`, `rating` 0–5, `progress` 0–100, `order` (0 = not queued), `note`, `src`, `verify`, `started`, `done_at`, `updated`, `vault_path`); `content` is "title — author" plus the note |
 | Referentie item | a `document` tagged `vastpinnen` (configurable); title from `metadata.title` or the first line of `content`, order from `metadata.order`; read-only |

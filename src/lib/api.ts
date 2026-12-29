@@ -1,4 +1,4 @@
-import type { LinkedEntity, Project, SearchHit, Task, TaskMetadata, TaskStatus, Visibility } from '../../shared/types.js';
+import type { AgendaItem, LinkedEntity, Project, SearchHit, Task, TaskMetadata, TaskStatus, Visibility, SavedFilter } from '../../shared/types.js';
 import type { RadarPatch } from '../../shared/radar.js';
 import type { ModuleSettings, ModuleStates } from '../../modules/types.js';
 
@@ -63,6 +63,10 @@ export const api = {
   tasks: () => request<{ items: Task[] }>('GET', '/tasks').then((r) => r.items),
   getTask: (id: string) => request<{ task: Task }>('GET', `/tasks/${id}`).then((r) => r.task),
   logbook: (offset: number) => request<{ items: Task[]; total: number }>('GET', `/logbook?offset=${offset}`),
+  searchLogbook: (query: string) => request<{ items: Task[] }>('POST', '/logbook/search', { query }).then((r) => r.items),
+  filters: () => request<{ items: SavedFilter[] }>('GET', '/filters').then((r) => r.items),
+  putFilter: ({ id, name, query }: SavedFilter) => request<unknown>('PUT', `/filters/${id}`, { name, query }),
+  deleteFilter: (id: string) => request<unknown>('DELETE', `/filters/${id}`),
   createTask: (body: CreateTaskInput) =>
     request<{ task: Task }>('POST', '/tasks', body).then((r) => r.task),
   updateTask: (id: string, version: number, patch: TaskPatch) =>
@@ -85,6 +89,10 @@ export const api = {
     request<{ project: Project }>('POST', '/projects', { content, visibility }).then((r) => r.project),
   updateProject: (id: string, version: number, patch: ProjectPatch) =>
     request<{ project: Project }>('PATCH', `/projects/${id}`, { version, ...patch }).then((r) => r.project),
+  copyProject: (id: string, body: { name: string; start_date: string; include_done: boolean }) =>
+    request<{ project: Project; copied: number; failed: number }>('POST', `/projects/${id}/copy`, body),
+  calendar: (from: string, days: number) =>
+    request<{ configured: boolean; failed: number; days: Record<string, AgendaItem[]> }>('GET', `/calendar?from=${from}&days=${days}`),
   pushConfig: () => request<{ enabled: boolean; publicKey: string | null; settings: { digestEnabled: boolean; digestTime: string; eveningEnabled?: boolean; eveningTime?: string } }>('GET', '/push/config'),
   subscribePush: (sub: { endpoint: string; keys: { p256dh: string; auth: string }; label?: string | null }) =>
     request<{ id: string }>('POST', '/push/subscriptions', sub),
