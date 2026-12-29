@@ -26,7 +26,8 @@ Taskgram only reads and writes tasks through the Postgram API.
 - **Optional modules** — extra views you switch on, off and configure in Settings (stored on the server, so
   every device agrees): the **Leesdossier** reading list and the **Radar** project boards. Add your own as a
   folder under `modules/`; see [docs/modules](docs/modules/README.md).
-- **Recurring tasks** — daily, weekly on chosen days, monthly, or N days/weeks after completion.
+- **Recurring tasks** — daily, weekly on chosen days, monthly (a day, the last day, or e.g. the first Monday), yearly, or N days/weeks
+  after completion, with an optional end date. Quick Add understands `every monday`, `elke 2 weken`, `elke eerste maandag`.
   Completing one creates exactly one next occurrence; undo removes it again.
 - **Focus timer** — start a visual countdown from any task (timer button, or `Shift+F`). It starts at the
   Dagplanning estimate (else 25 minutes), shows one checklist step at a time, keeps the screen awake, survives a

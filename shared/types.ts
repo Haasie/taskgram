@@ -12,11 +12,16 @@ export type TaskStatus =
 
 export type ChecklistItem = { id: string; text: string; done: boolean };
 
-export type RecurrenceRule =
+export type RecurrenceRule = (
   | { type: 'daily'; interval: number }
   | { type: 'weekly'; interval: number; weekdays: number[] }
+  /** Dag 31 is in elke maand de laatste dag. */
   | { type: 'monthly'; interval: number; day: number }
-  | { type: 'after_completion'; every: number; unit: 'day' | 'week' };
+  /** De nth (1–4, of -1 = laatste) weekdag van de maand. */
+  | { type: 'monthly_weekday'; interval: number; nth: number; weekday: number }
+  | { type: 'yearly'; interval: number; month: number; day: number }
+  | { type: 'after_completion'; every: number; unit: 'day' | 'week' }
+) & { /** Laatste dag waarop de taak nog mag terugkomen (YYYY-MM-DD). */ until?: string | null };
 
 export type Task = {
   id: string;

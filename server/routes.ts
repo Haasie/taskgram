@@ -17,8 +17,9 @@ const status = z.enum(['inbox', 'next', 'active', 'waiting', 'scheduled', 'somed
 const visibility = z.enum(['personal', 'work', 'shared']);
 const tags = z.array(z.string().trim().min(1).max(64)).max(30);
 
+const until = date.nullable().optional();
 const recurrenceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('daily'), interval: z.number().int().min(1).max(365) }).strict(),
+  z.object({ type: z.literal('daily'), interval: z.number().int().min(1).max(365), until }).strict(),
   z
     .object({
       type: z.literal('weekly'),
@@ -27,11 +28,24 @@ const recurrenceSchema = z.discriminatedUnion('type', [
         .array(z.number().int().min(0).max(6))
         .min(1)
         .max(7)
-        .transform((w) => [...new Set(w)].sort((a, b) => a - b))
+        .transform((w) => [...new Set(w)].sort((a, b) => a - b)),
+      until
     })
     .strict(),
-  z.object({ type: z.literal('monthly'), interval: z.number().int().min(1).max(12), day: z.number().int().min(1).max(31) }).strict(),
-  z.object({ type: z.literal('after_completion'), every: z.number().int().min(1).max(365), unit: z.enum(['day', 'week']) }).strict()
+  z.object({ type: z.literal('monthly'), interval: z.number().int().min(1).max(12), day: z.number().int().min(1).max(31), until }).strict(),
+  z
+    .object({
+      type: z.literal('monthly_weekday'),
+      interval: z.number().int().min(1).max(12),
+      nth: z.union([z.literal(-1), z.number().int().min(1).max(4)]),
+      weekday: z.number().int().min(0).max(6),
+      until
+    })
+    .strict(),
+  z
+    .object({ type: z.literal('yearly'), interval: z.number().int().min(1).max(10), month: z.number().int().min(1).max(12), day: z.number().int().min(1).max(31), until })
+    .strict(),
+  z.object({ type: z.literal('after_completion'), every: z.number().int().min(1).max(365), unit: z.enum(['day', 'week']), until }).strict()
 ]);
 
 const delegationSchema = z
@@ -271,6 +285,8 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
 
         const curTask = toTask(cur);
         const nextDates = nextTaskDates(curTask, completedOn);
+        // Einddatum bereikt: dit was de laatste keer.
+        if (!nextDates) return c.json({ task: toTask(done), next: null });
         const successorStatus = nextDates.start_date && nextDates.start_date > completedOn ? 'scheduled' : 'next';
 
         const successorMetadata: Record<string, unknown> = {

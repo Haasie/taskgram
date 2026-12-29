@@ -159,3 +159,30 @@ describe('nextTaskDates', () => {
     });
   });
 });
+
+describe('maand-weekdag, jaarlijks en einddatum', () => {
+  it('eerste en laatste weekdag van de maand', () => {
+    const first: RecurrenceRule = { type: 'monthly_weekday', interval: 1, nth: 1, weekday: 1 };
+    expect(nextOccurrence(first, '2026-12-07', '2026-12-07')).toBe('2027-01-04');
+    expect(nextOccurrence(first, '2026-12-07', '2027-01-03')).toBe('2027-01-04');
+    const last: RecurrenceRule = { type: 'monthly_weekday', interval: 2, nth: -1, weekday: 5 };
+    expect(nextOccurrence(last, '2026-10-30', '2026-10-30')).toBe('2026-12-25');
+  });
+  it('jaarlijks, ook op 29 februari en per 2 jaar', () => {
+    const leap: RecurrenceRule = { type: 'yearly', interval: 1, month: 2, day: 29 };
+    expect(nextOccurrence(leap, '2024-02-29', '2026-12-29')).toBe('2027-02-28');
+    expect(nextOccurrence(leap, '2027-02-28', '2027-03-01')).toBe('2028-02-29');
+    expect(nextOccurrence({ ...leap, interval: 2, month: 6, day: 1 }, '2025-06-01', '2026-07-01')).toBe('2027-06-01');
+  });
+  it('stopt na de einddatum; de einddatum zelf telt nog mee', () => {
+    const task = (until: string) => ({ metadata: { due_date: '2026-12-29', recurrence: { type: 'daily', interval: 1, until } } }) as unknown as Task;
+    expect(nextTaskDates(task('2026-12-30'), '2026-12-29')).toEqual({ start_date: null, due_date: '2026-12-30' });
+    expect(nextTaskDates(task('2026-12-29'), '2026-12-29')).toBeNull();
+  });
+  it('omschrijft de nieuwe regels', () => {
+    expect(describeRule({ type: 'monthly_weekday', interval: 1, nth: 1, weekday: 1 })).toBe('Elke maand op de eerste maandag');
+    expect(describeRule({ type: 'monthly', interval: 1, day: 31 }, 'en')).toBe('Every month on the last day');
+    expect(describeRule({ type: 'yearly', interval: 2, month: 3, day: 15 })).toBe('Elke 2 jaar op 15 maart');
+    expect(describeRule({ type: 'daily', interval: 1, until: '2026-12-31' })).toBe('Elke dag, t/m 31 dec 2026');
+  });
+});
