@@ -1,0 +1,93 @@
+import { useLang } from '../../src/i18n/index.js';
+
+const nl = {
+  title: 'Weekreview',
+  lede: 'Loop na wat stilligt en kies per punt. Geen schuld, gewoon kiezen.',
+  loading: 'Laden…',
+  loadFailed: 'Taken of projecten konden niet worden geladen.',
+  activityFailed: 'Afgeronde taken niet beschikbaar: stilliggende projecten zonder beweging ontbreken nu.',
+  toReview: 'Na te lopen',
+  doneWeek: 'Afgerond in 7 dagen',
+  donePrevious: '{n} in de 7 dagen ervoor',
+  allClear: 'Alles loopt. Tot volgende week.',
+  projectsH: 'Projecten',
+  waitingH: 'Wacht al lang',
+  inboxH: 'Oud in de inbox',
+  noneProjects: 'Elk project heeft een volgende actie en beweegt.',
+  noneWaiting: 'Niets wacht te lang.',
+  noneInbox: 'Geen oude inbox-taken.',
+  noNext: 'geen volgende actie',
+  idle: '{n} dagen geen beweging',
+  open: '{n} open',
+  waitsDays: 'wacht {n} dagen',
+  unchangedDays: '{n} dagen niet gewijzigd',
+  inboxDays: '{n} dagen in de inbox',
+  nextLabel: 'Volgende actie voor {title}',
+  nextPlaceholder: 'Volgende actie…',
+  add: 'Toevoegen',
+  added: 'Actie toegevoegd',
+  keep: 'Klopt nog',
+  keepWaiting: 'Nog wachten',
+  kept: 'Komt volgende week terug',
+  finishProject: 'Project afronden',
+  finishConfirm: 'Dit project heeft nog {n} open taken. Toch afronden?',
+  finished: 'Project afgerond',
+  today: 'Vandaag',
+  nextWeek: 'Volgende week',
+  someday: 'Ooit',
+  delegate: 'Delegeer',
+  complete: 'Afronden',
+  moved: 'Verplaatst: {to}',
+  undo: 'Ongedaan maken',
+  offline: 'Hiervoor is verbinding nodig'
+};
+
+const en: typeof nl = {
+  title: 'Weekly review',
+  lede: 'Go through what has gone quiet and decide per item. No guilt, just choose.',
+  loading: 'Loading…',
+  loadFailed: 'Tasks or projects could not be loaded.',
+  activityFailed: 'Completed tasks are unavailable: projects without movement are missing for now.',
+  toReview: 'To review',
+  doneWeek: 'Completed in 7 days',
+  donePrevious: '{n} in the 7 days before',
+  allClear: 'Everything is moving. See you next week.',
+  projectsH: 'Projects',
+  waitingH: 'Waiting a long time',
+  inboxH: 'Old in the inbox',
+  noneProjects: 'Every project has a next action and is moving.',
+  noneWaiting: 'Nothing has waited too long.',
+  noneInbox: 'No old inbox tasks.',
+  noNext: 'no next action',
+  idle: 'no movement for {n} days',
+  open: '{n} open',
+  waitsDays: 'waiting for {n} days',
+  unchangedDays: 'unchanged for {n} days',
+  inboxDays: '{n} days in the inbox',
+  nextLabel: 'Next action for {title}',
+  nextPlaceholder: 'Next action…',
+  add: 'Add',
+  added: 'Action added',
+  keep: 'Still fine',
+  keepWaiting: 'Keep waiting',
+  kept: 'Comes back next week',
+  finishProject: 'Finish project',
+  finishConfirm: 'This project still has {n} open tasks. Finish it anyway?',
+  finished: 'Project finished',
+  today: 'Today',
+  nextWeek: 'Next week',
+  someday: 'Someday',
+  delegate: 'Delegate',
+  complete: 'Complete',
+  moved: 'Moved: {to}',
+  undo: 'Undo',
+  offline: 'This needs a connection'
+};
+
+type Key = keyof typeof nl;
+
+/** Vertaalfunctie voor deze module; volgt de taalkeuze van Taskgram. */
+export function useT() {
+  const dict = useLang() === 'en' ? en : nl;
+  return (key: Key, vars?: Record<string, string | number>) => dict[key].replace(/\{(\w+)\}/g, (_, v: string) => String(vars?.[v] ?? `{${v}}`));
+}

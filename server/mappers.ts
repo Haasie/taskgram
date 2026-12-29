@@ -23,7 +23,8 @@ export function toProject(raw: RawEntity): Project {
     status: raw.status,
     visibility: raw.visibility,
     tags: raw.tags ?? [],
-    metadata: raw.metadata ?? {}
+    metadata: raw.metadata ?? {},
+    updatedAt: raw.updated_at
   };
 }
 

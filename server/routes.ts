@@ -6,7 +6,7 @@ import { startDate } from '../shared/taskFields.js';
 import type { LinkedEntity, Task } from '../shared/types.js';
 import type { AuthEnv } from './auth.js';
 import { toProject, toTask, truncate } from './mappers.js';
-import { UpstreamError, type PostgramClient } from './postgram.js';
+import { UpstreamError, type PostgramClient, type RawEntity } from './postgram.js';
 
 const OPEN_STATUSES = ['inbox', 'next', 'active', 'waiting', 'scheduled', 'someday'] as const;
 const PROJECT_RELATION = 'part_of';
@@ -72,6 +72,8 @@ const metadataPatch = z
     priority: z.number().int().min(0).max(5).nullable(),
     percent_done: z.number().int().min(0).max(100).nullable(),
     favorite: z.boolean().nullable(),
+    waiting_since: date.nullable(),
+    reviewed_at: date.nullable(),
     delegation: delegationSchema.nullable()
   })
   .partial()
@@ -120,7 +122,9 @@ const radarMetadata = z
     volgende_stap: z.string().trim().max(500).nullable(),
     extern: z.string().trim().max(300).nullable(),
     deadline: date.nullable(),
-    risico: z.string().trim().max(500).nullable()
+    risico: z.string().trim().max(500).nullable(),
+    /** Laatst nagelopen in de Weekreview. */
+    reviewed_at: date.nullable()
   })
   .partial()
   .strict();
@@ -149,6 +153,20 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
     const entity = await pg.getEntity(id);
     if (entity.type !== type) notFound(type === 'task' ? 'Task' : 'Project');
     return entity;
+  }
+
+  /**
+   * Houdt bij sinds wanneer een taak wacht, ongeacht welk scherm de status zet. Stond hij al op Wachten zonder datum
+   * (van vóór dit veld, of door een ander programma gezet), dan is de laatste wijziging de beste schatting.
+   * Een meegegeven waarde (ongedaan maken) gaat voor.
+   */
+  function waitingSincePatch(next: string | undefined, given: unknown, current?: RawEntity): { waiting_since?: string | null } {
+    if (given !== undefined) return {};
+    const since = current?.metadata?.waiting_since;
+    if ((next ?? current?.status) !== 'waiting') return since ? { waiting_since: null } : {};
+    if (current?.status !== 'waiting') return { waiting_since: todayInZone(now(), timeZone) };
+    const changed = Date.parse(current.updated_at);
+    return since || Number.isNaN(changed) ? {} : { waiting_since: todayInZone(new Date(changed), timeZone) };
   }
 
   async function setProjectEdge(taskId: string, projectId: string | null, previousId: string | null) {
@@ -195,7 +213,7 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
       status: body.status ?? 'inbox',
       tags: body.tags ?? [],
       visibility: body.visibility ?? 'personal',
-      metadata: body.metadata ?? {}
+      metadata: { ...body.metadata, ...waitingSincePatch(body.status, body.metadata?.waiting_since) }
     });
     if (projectId) await setProjectEdge(created.id, projectId, null);
     return c.json({ task: toTask(created) }, 201);
@@ -209,7 +227,8 @@ export function createApiRoutes(pg: PostgramClient, opts?: { timeZone?: string; 
     const nextProject = body.metadata?.project_id;
     if (nextProject) await requireType(nextProject, 'project');
 
-    const updated = await pg.updateTask(id, body);
+    const waiting = waitingSincePatch(body.status, body.metadata?.waiting_since, current);
+    const updated = await pg.updateTask(id, Object.keys(waiting).length ? { ...body, metadata: { ...body.metadata, ...waiting } } : body);
     if (nextProject !== undefined) {
       const previous = (current.metadata?.project_id as string | undefined) ?? null;
       await setProjectEdge(id, nextProject, previous);

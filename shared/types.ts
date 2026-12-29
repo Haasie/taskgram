@@ -83,6 +83,10 @@ export type TaskMetadata = {
   /** Voortgang in procenten (0–100, stappen van 10). */
   percent_done?: number | null;
   favorite?: boolean | null;
+  /** Sinds wanneer de taak op Wachten staat (YYYY-MM-DD); de server houdt dit bij. */
+  waiting_since?: string | null;
+  /** Laatst nagelopen in de Weekreview (YYYY-MM-DD). */
+  reviewed_at?: string | null;
   /** Delegatie aan MindRoom-agent of Paseo. */
   delegation?: TaskDelegation | null;
   [key: string]: unknown;
@@ -96,6 +100,7 @@ export type Project = {
   visibility: Visibility;
   tags: string[];
   metadata: Record<string, unknown>;
+  updatedAt?: string;
 };
 
 export type LinkedEntity = {
