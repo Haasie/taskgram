@@ -953,17 +953,18 @@ test('E34: Referentie toont vastgepinde documenten, zoekt en rendert Markdown @m
     const res = await page.request.put('/api/modules/referentie', { data: { enabled }, headers: { 'x-requested-with': 'taskgram' } });
     expect(res.ok()).toBe(true);
   };
-  const seed = async (content: string, tags: string[]) => {
+  const seed = async (content: string, tags: string[], metadata: Record<string, unknown> = {}) => {
     const res = await fetch('http://localhost:4010/api/entities', {
       method: 'POST',
       headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'document', content, status: null, tags, metadata: {} })
+      body: JSON.stringify({ type: 'document', content, status: null, tags, metadata })
     });
     if (!res.ok) throw new Error(`seed failed: ${res.status}`);
   };
   await seed('# Spiekbriefje Git\n\n| Wat | Commando |\n|---|---|\n| Nieuwe tak | `git switch -c x` |\n\n```sh\ngit log --oneline\n```\n\n<script>alert(1)</script>', ['vastpinnen', 'dev']);
   await seed('# Noodnummers\n\n- **Huisarts**: 020-1234567', ['vastpinnen']);
   await seed('# Niet vastgepind', ['dev']);
+  await seed('# Spiekbriefje prompts\n\n## Sjabloon\nIk wil [resultaat].\nHet is voor [wie].', ['vastpinnen'], { title: 'Spiekbriefje prompts' });
 
   await toggle(true);
   try {
@@ -979,6 +980,13 @@ test('E34: Referentie toont vastgepinde documenten, zoekt en rendert Markdown @m
     await expect(page.getByText('git log --oneline')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kopieer code' })).toBeVisible();
     await expect(page.getByText('<script>alert(1)</script>')).toBeVisible();
+
+    // metadata.title plus gelijke kop: titel één keer; losse regels blijven losse regels.
+    await page.getByRole('button', { name: /Spiekbriefje prompts/ }).click();
+    await expect(page.getByRole('heading', { name: 'Spiekbriefje prompts' })).toHaveCount(0);
+    const sjabloon = page.getByText('Ik wil [resultaat].');
+    await expect(sjabloon).toBeVisible();
+    expect(await sjabloon.evaluate((el) => (el as HTMLElement).innerText)).toBe('Ik wil [resultaat].\nHet is voor [wie].');
 
     // Zoeken: één treffer klapt vanzelf open.
     await page.getByRole('searchbox', { name: 'Zoek in naslag' }).fill('huisarts');

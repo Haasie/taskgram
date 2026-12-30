@@ -29,6 +29,8 @@ type EntityLike = {
 
 const MAX_TITLE = 200;
 
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 /** Titel uit `metadata.title`, anders de eerste niet-lege regel (zonder `#`); die regel valt dan uit de body. */
 export function docFromEntity(e: EntityLike, pinTag: string): RefDoc {
   const meta = e.metadata ?? {};
@@ -36,12 +38,15 @@ export function docFromEntity(e: EntityLike, pinTag: string): RefDoc {
   const lines = content.split('\n');
   let title = typeof meta.title === 'string' ? meta.title.trim() : '';
   let body = content;
-  if (!title) {
-    const i = lines.findIndex((l) => l.trim() !== '');
-    if (i >= 0) {
-      title = lines[i]!.trim().replace(/^#{1,6}\s+/, '').replace(/\s+#+\s*$/, '');
-      body = lines.slice(i + 1).join('\n');
-    }
+  const i = lines.findIndex((l) => l.trim() !== '');
+  const first = i >= 0 ? lines[i]!.trim() : '';
+  const firstText = first.replace(/^#{1,6}\s+/, '').replace(/\s+#+\s*$/, '');
+  if (!title && first) {
+    title = firstText;
+    body = lines.slice(i + 1).join('\n');
+  } else if (title && first.startsWith('#') && fold(firstText) === fold(title)) {
+    // Kop die gelijk is aan metadata.title niet nog eens tonen.
+    body = lines.slice(i + 1).join('\n');
   }
   const order = typeof meta.order === 'number' && Number.isFinite(meta.order) ? meta.order : null;
   return {
@@ -62,7 +67,6 @@ export function sortDocs(docs: RefDoc[]): RefDoc[] {
   );
 }
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Alle woorden moeten voorkomen in titel, tags of tekst (hoofdletters en accenten maken niet uit). */
 export function filterDocs(docs: RefDoc[], query: string, tag = ''): RefDoc[] {
@@ -187,7 +191,7 @@ export function parseMarkdown(src: string): Block[] {
     } else if (/^\s*>/.test(line)) {
       const body: string[] = [];
       while (i < lines.length && /^\s*>/.test(lines[i]!)) body.push(lines[i++]!.replace(/^\s*>\s?/, ''));
-      blocks.push({ t: 'quote', c: parseInline(body.join(' ')) });
+      blocks.push({ t: 'quote', c: parseInline(body.join('\n')) });
     } else if ((m = line.match(LIST))) {
       const ordered = /\d/.test(m[2]!);
       const items: { checked: boolean | null; c: Inline[] }[] = [];
@@ -210,7 +214,8 @@ export function parseMarkdown(src: string): Block[] {
       const body: string[] = [line.trim()];
       i += 1;
       while (i < lines.length && lines[i]!.trim() && !startsBlock(lines[i]!, lines[i + 1])) body.push(lines[i++]!.trim());
-      blocks.push({ t: 'p', c: parseInline(body.join(' ')) });
+      // Enkele regelovergangen blijven staan (zoals in Obsidian): sjablonen en lijstjes zijn regel voor regel.
+      blocks.push({ t: 'p', c: parseInline(body.join('\n')) });
     }
   }
   return blocks;

@@ -17,6 +17,7 @@
 .ld .rf-md h3, .ld .rf-md h4, .ld .rf-md h5, .ld .rf-md h6 { margin: 8px 0 0; font: 600 16px/22px var(--sans); }
 .ld .rf-md h3 { font-size: 17px; }
 .ld .rf-md p, .ld .rf-md ul, .ld .rf-md ol { margin: 0; }
+.ld .rf-md p, .ld .rf-md blockquote { white-space: pre-line; }
 .ld .rf-md ul, .ld .rf-md ol { padding-left: 22px; }
 .ld .rf-md ul { list-style: disc; }
 .ld .rf-md ol { list-style: decimal; }
