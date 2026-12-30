@@ -5,15 +5,15 @@
  *
  *   npx tsx scripts/seed-leesdossier.ts data/seed/leesdossier-books.json [--dry-run]
  *
- * Leest POSTGRAM_URL en POSTGRAM_API_KEY uit de omgeving.
+ * Leest POSTGRAM_URL en POSTGRAM_API_KEY uit de omgeving (optioneel: VAULT_REPO en VAULT_DIR).
  */
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../server/config.js';
 import { createPostgramClient } from '../server/postgram.js';
 import { BOOK_TAG, bookContent, bookFromEntity, bookMetadata, dedupeKey, type BookPatch } from '../modules/leesdossier/book.js';
 
-const VAULT_REPO = 'Thirth-Brain';
-const VAULT_DIR = '30 Kennis/38 Objects/Books/';
+const VAULT_REPO = process.env.VAULT_REPO ?? '';
+const VAULT_DIR = (process.env.VAULT_DIR ?? 'Books/').replace(/\/?$/, '/');
 
 /** `vault`: bestandsnaam in VAULT_DIR, of een pad vanaf de vault-root als er een / in staat. */
 type SeedBook = BookPatch & { seedId: string; title: string; vault?: string };
@@ -51,7 +51,9 @@ for (let offset = 0; ; offset += 200) {
   const page = (await res.json()) as { items: { id: string; metadata: Record<string, unknown> | null }[]; total: number };
   for (const d of page.items) {
     const path = d.metadata?.path;
-    if (d.metadata?.repo === VAULT_REPO && typeof path === 'string' && wanted.has(path)) vaultIds.set(path, d.id);
+    if ((!VAULT_REPO || d.metadata?.repo === VAULT_REPO) && typeof path === 'string' && wanted.has(path)) {
+      vaultIds.set(path, d.id);
+    }
   }
   if (offset + 200 >= page.total || page.items.length < 200) break;
 }
