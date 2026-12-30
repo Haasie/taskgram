@@ -25,6 +25,15 @@ export function isIos(): boolean {
   );
 }
 
+export function isAndroid(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android/i.test(navigator.userAgent);
+}
+
+export function isMobile(): boolean {
+  return isIos() || isAndroid();
+}
+
 export async function currentSubscription(): Promise<PushSubscription | null> {
   if (!pushSupported()) return null;
   const reg = await navigator.serviceWorker.ready;

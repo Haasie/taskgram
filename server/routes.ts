@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { addDays, todayInZone } from '../shared/dates.js';
+import { isSafeDelegationUrl } from '../shared/delegationLinks.js';
 import { completedAt, startDate } from '../shared/taskFields.js';
 import type { AgendaItem, LinkedEntity, Task } from '../shared/types.js';
 import { copySource, copyTasks, MAX_COPY_TASKS } from '../shared/projectCopy.js';
@@ -27,7 +28,7 @@ const delegationSchema = z
     status: z.enum(['queued', 'running', 'needs_input', 'review', 'done', 'failed']),
     project: z.string().trim().max(100).nullable().optional(),
     instruction: z.string().trim().max(1000).nullable().optional(),
-    url: z.string().max(500).refine((v) => v.startsWith('https://'), 'URL must start with https://').nullable().optional(),
+    url: z.string().max(500).refine((v) => isSafeDelegationUrl(v), 'URL must be a safe https:// or paseo:// link').nullable().optional(),
     external_id: z.string().max(200).nullable().optional(),
     workspace_id: z.string().max(200).nullable().optional(),
     summary: z.string().max(1000).nullable().optional(),

@@ -434,10 +434,12 @@ describe('foutlogging', () => {
 });
 
 describe('delegation validation', () => {
-  it('rejects non-https delegation URLs and unknown targets', async () => {
+  it('rejects unsafe delegation URLs and unknown targets', async () => {
     const id = '11111111-1111-4111-8111-111111111111';
     for (const delegation of [
       { target: 'kennis', mode: 'prepare', status: 'queued', url: 'javascript:alert(1)' },
+      { target: 'kennis', mode: 'prepare', status: 'queued', url: 'http://chat.haasie.nl/' },
+      { target: 'paseo', mode: 'prepare', status: 'queued', url: 'paseo:javascript:alert(1)' },
       { target: 'unknown_agent', mode: 'prepare', status: 'queued' }
     ]) {
       const res = await app.request(`/api/tasks/${id}`, {
@@ -446,6 +448,24 @@ describe('delegation validation', () => {
         body: JSON.stringify({ version: 1, metadata: { delegation } })
       });
       expect(res.status).toBe(400);
+    }
+  });
+
+  it('accepts safe https:// and paseo:// delegation URLs', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const entity = { id, type: 'task', content: 'x', visibility: 'work', version: 1, tags: [], metadata: {}, created_at: '', updated_at: '' };
+    const updateTask = vi.fn(async () => entity);
+    const local = createApp(config, { getEntity: vi.fn(async () => entity), updateTask } as unknown as PostgramClient);
+    for (const url of ['https://chat.haasie.nl/#/room/!abc/$def', 'paseo:///','paseo://h/srv-1/agent/ag-1']) {
+      const res = await local.request(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { ...authed, 'x-requested-with': 'taskgram', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          version: 1,
+          metadata: { delegation: { target: 'paseo', mode: 'prepare', status: 'running', url } }
+        })
+      });
+      expect(res.status).toBe(200);
     }
   });
 });
