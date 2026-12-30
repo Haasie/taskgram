@@ -2,7 +2,9 @@ import { Bot, ExternalLink, RotateCcw, Send, X } from 'lucide-react';
 import { useState } from 'react';
 import type { DelegationMode, DelegationStatus, DelegationTarget, Task, TaskDelegation } from '../../shared/types.js';
 import { delegation } from '../../shared/taskFields.js';
+import { isPaseoDelegation, resolveDelegationLink } from '../../shared/delegationLinks.js';
 import { t } from '../i18n/index.js';
+import { isMobile } from '../lib/push.js';
 import { updateTask } from '../lib/queries';
 import { showToast } from '../lib/toast';
 
@@ -43,11 +45,6 @@ export function delegationStatusLabel(d: TaskDelegation): string {
 
 export function delegationStatusClass(d: TaskDelegation): string {
   return STATUS_STYLE[d.status] ?? 'text-zinc-500';
-}
-
-function safeHttpsUrl(url?: string | null): string | null {
-  if (!url) return null;
-  return url.startsWith('https://') ? url : null;
 }
 
 export function DelegationPanel({
@@ -96,7 +93,7 @@ export function DelegationPanel({
     onClose();
   };
 
-  const link = safeHttpsUrl(current?.url);
+  const link = resolveDelegationLink(current, { mobile: isMobile() });
 
   return (
     <div className="rounded-2xl bg-black/[0.035] p-4 dark:bg-white/[0.06] space-y-3">
@@ -119,15 +116,15 @@ export function DelegationPanel({
           {current.summary && <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed">{current.summary}</p>}
           {current.error && <p className="text-rose-600 dark:text-rose-400 text-xs">{current.error}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {link && (
+            {link && current && (
               <a
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={link.href}
+                target={link.openInNewTab ? '_blank' : undefined}
+                rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
                 className="btn inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400"
               >
                 <ExternalLink size={14} />
-                {current.resolved_target === 'paseo' ? t('delegation.openPaseo') : t('delegation.openMatrix')}
+                {isPaseoDelegation(current) ? t('delegation.openPaseo') : t('delegation.openMatrix')}
               </a>
             )}
             <button type="button" onClick={() => setEditing(true)} className="btn inline-flex items-center gap-1.5">
