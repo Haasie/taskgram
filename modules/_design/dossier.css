@@ -1,5 +1,5 @@
 /*
- * Gedeelde stijl voor dashboard-modules (Dagplanning, Leesdossier, Cockpit), gelijkgetrokken met de rest van Taskgram:
+ * Gedeelde stijl voor dashboard-modules (Dagplanning, Leesdossier, Referentie, Weekreview), gelijkgetrokken met de rest van Taskgram:
  * rustig en minimaal in iOS-stijl, met gegroepeerde kaarten, pillen en glas voor zwevende lagen.
  * Alles hangt onder .ld; de klassenamen zijn gelijk gebleven, alleen het uiterlijk is veranderd.
  * Status blijft altijd vorm + woord; kleur is alleen extra.
